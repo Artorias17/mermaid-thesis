@@ -466,7 +466,13 @@ export function collapseRedundantRectangularDoglegs(
   }
 }
 
-export function resolveRenderedOrthogonalCrossings(
+export        /**
+        * Optimizes orthogonal edge routing by iteratively replacing edge paths to minimize crossings and bends while avoiding node collisions and segment conflicts.
+        *
+        * @param edges Array of edge objects representing connections in the graph
+        * @param nodeByIdMap Map containing node data indexed by ID for spatial calculations
+        */
+       function resolveRenderedOrthogonalCrossings(
   edges: any[],
   nodeByIdMap: Map<string, any>
 ): void {
@@ -480,27 +486,26 @@ export function resolveRenderedOrthogonalCrossings(
     rect: RectLite;
   }
 
-  const realNodes: NodeInfo[] = [];
-  for (const node of nodeByIdMap.values()) {
+  const realNodes: NodeInfo[] = Array.from(nodeByIdMap.values()).flatMap((node) => {
     if (
       (node as { isGroup?: boolean }).isGroup ||
       (node as { isEdgeLabel?: boolean }).isEdgeLabel
     ) {
-      continue;
+      return [];
     }
     const cx = (node as { x?: number }).x ?? 0;
     const cy = (node as { y?: number }).y ?? 0;
     const rect = rectOfNodeBounds(node);
     if (!rect) {
-      continue;
+      return [];
     }
-    realNodes.push({
+    return [{
       id: String((node as { id?: string }).id ?? ''),
       cx,
       cy,
       rect,
-    });
-  }
+    }];
+  });
 
   if (realNodes.length === 0) {
     return;
@@ -596,23 +601,22 @@ export function resolveRenderedOrthogonalCrossings(
     dst: PointLite,
     dstSide: RectSide
   ): PointLite[][] => {
-    const candidates: PointLite[][] = [];
     const base = buildOrthogonalPortPath(src, srcSide, dst, dstSide, ANCHOR, EPS_LOCAL);
-    if (base) {
-      candidates.push(base);
-    }
+    let candidates: PointLite[][] = base ? [base] : [];
 
     if (srcSide === dstSide) {
       if (srcSide === 'left' || srcSide === 'right') {
         const localX =
           srcSide === 'left' ? Math.min(src.x, dst.x) - ANCHOR : Math.max(src.x, dst.x) + ANCHOR;
-        candidates.push(buildSameSideTrackPath(src, srcSide, dst, localX));
-        candidates.push(buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]));
+        const path1 = buildSameSideTrackPath(src, srcSide, dst, localX);
+        const path2 = buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]);
+        candidates = [...candidates, ...(path1 ? [path1] : []), ...(path2 ? [path2] : [])];
       } else {
         const localY =
           srcSide === 'top' ? Math.min(src.y, dst.y) - ANCHOR : Math.max(src.y, dst.y) + ANCHOR;
-        candidates.push(buildSameSideTrackPath(src, srcSide, dst, localY));
-        candidates.push(buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]));
+        const path1 = buildSameSideTrackPath(src, srcSide, dst, localY);
+        const path2 = buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]);
+        candidates = [...candidates, ...(path1 ? [path1] : []), ...(path2 ? [path2] : [])];
       }
     }
 
@@ -640,16 +644,12 @@ export function resolveRenderedOrthogonalCrossings(
       return [];
     }
 
-    const candidates: PointLite[][] = [];
-    for (const srcSide of sides) {
+    return sides.flatMap((srcSide) => {
       const srcPort = portForRectSide(srcNode, srcSide);
-      for (const dstSide of sides) {
-        candidates.push(
-          ...buildCandidatesForSides(srcPort, srcSide, portForRectSide(dstNode, dstSide), dstSide)
-        );
-      }
-    }
-    return candidates;
+      return sides.flatMap((dstSide) => {
+        return buildCandidatesForSides(srcPort, srcSide, portForRectSide(dstNode, dstSide), dstSide);
+      });
+    });
   };
 
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
