@@ -198,12 +198,41 @@ export const draw = function (text, id, version, diagObj) {
     .attr('y', conf.titleTopMargin)
     .attr('class', 'titleText');
 
-  /**
-   * @param tasks
-   * @param pageWidth
-   * @param pageHeight
+    /**
+   * Wrapper function that aggregates layout dimensions and task data into a configuration object, then invokes drawExcludeDays with the configuration and a diagram object.
+   *
+   * @param gap 
+   * @param topPadding 
+   * @param leftPadding 
+   * @param pageWidth 
+   * @param pageHeight 
+   * @param tasks 
+   * @param excludes 
+   * @param includes 
+   * @returns undefined
    */
-  function makeGantt(tasks, pageWidth, pageHeight) {
+  function drawExcludeDaysWrapper(gap, topPadding, leftPadding, pageWidth, pageHeight, tasks, excludes, includes) {
+    const config = {
+      gap,
+      topPadding,
+      leftPadding,
+      pageWidth,
+      pageHeight,
+      tasks,
+      excludes,
+      includes
+    };
+    drawExcludeDays(config, diagObj);
+  }
+
+/**
+ * Generates a Gantt chart visualization by setting up layout configurations, color scales, and executing drawing commands for tasks, grids, and time indicators.
+ *
+ * @param tasks Collection of task data to be rendered
+ * @param pageWidth Width of the chart rendering area
+ * @param pageHeight Height of the chart rendering area
+ */
+function makeGantt(tasks, pageWidth, pageHeight) {
     const barHeight = conf.barHeight;
     const gap = barHeight + conf.barGap;
     const topPadding = conf.topPadding;
@@ -214,7 +243,7 @@ export const draw = function (text, id, version, diagObj) {
       .range(['#00B9FA', '#F95002'])
       .interpolate(interpolateHcl);
 
-    drawExcludeDays(
+    drawExcludeDaysWrapper(
       gap,
       topPadding,
       leftPadding,
@@ -257,10 +286,9 @@ export const draw = function (text, id, version, diagObj) {
       .enter()
       .append('rect')
       .attr('x', 0)
-      .attr('y', function (d, i) {
-        // Ignore the incoming i value and use our order instead
-        i = d.order;
-        return i * theGap + theTopPad - 2;
+      .attr('y', function (d) {
+        const order = d.order;
+        return order * theGap + theTopPad - 2;
       })
       .attr('width', function () {
         return w - conf.rightPadding / 2;
@@ -301,13 +329,12 @@ export const draw = function (text, id, version, diagObj) {
         }
         return timeScale(d.startTime) + theSidePad;
       })
-      .attr('y', function (d, i) {
-        // Ignore the incoming i value and use our order instead
-        i = d.order;
+      .attr('y', function (d) {
+        const order = d.order;
         if (d.vert) {
           return conf.gridLineStartPadding;
         }
-        return i * theGap + theTopPad;
+        return order * theGap + theTopPad;
       })
       .attr('width', function (d) {
         if (d.milestone) {
@@ -324,9 +351,8 @@ export const draw = function (text, id, version, diagObj) {
         }
         return theBarHeight;
       })
-      .attr('transform-origin', function (d, i) {
-        // Ignore the incoming i value and use our order instead
-        i = d.order;
+      .attr('transform-origin', function (d) {
+        const order = d.order;
 
         return (
           (
@@ -335,7 +361,7 @@ export const draw = function (text, id, version, diagObj) {
             0.5 * (timeScale(d.endTime) - timeScale(d.startTime))
           ).toString() +
           'px ' +
-          (i * theGap + theTopPad + 0.5 * theBarHeight).toString() +
+          (order * theGap + theTopPad + 0.5 * theBarHeight).toString() +
           'px'
         );
       })
@@ -426,8 +452,7 @@ export const draw = function (text, id, version, diagObj) {
           return (endX - startX) / 2 + startX + theSidePad;
         }
       })
-      .attr('y', function (d, i) {
-        // Ignore the incoming i value and use our order instead
+      .attr('y', function (d) {
         if (d.vert) {
           return (
             conf.gridLineStartPadding +
@@ -435,8 +460,8 @@ export const draw = function (text, id, version, diagObj) {
             60
           );
         }
-        i = d.order;
-        return i * theGap + conf.barHeight / 2 + (conf.fontSize / 2 - 2) + theTopPad;
+        const order = d.order;
+        return order * theGap + conf.barHeight / 2 + (conf.fontSize / 2 - 2) + theTopPad;
       })
       .attr('text-height', theBarHeight)
       .attr('class', function (d) {
@@ -668,7 +693,7 @@ export const draw = function (text, id, version, diagObj) {
     );
 
     if (resultTickInterval !== null) {
-      const every = parseInt(resultTickInterval[1], 10);
+      const every = Number.parseInt(resultTickInterval[1], 10);
       if (isNaN(every) || every <= 0) {
         log.warn(
           `Invalid tick interval value: "${resultTickInterval[1]}". Skipping custom tick interval.`
@@ -737,7 +762,7 @@ export const draw = function (text, id, version, diagObj) {
         .tickFormat(timeFormat(axisFormat));
 
       if (resultTickInterval !== null) {
-        const every = parseInt(resultTickInterval[1], 10);
+        const every = Number.parseInt(resultTickInterval[1], 10);
         if (isNaN(every) || every <= 0) {
           log.warn(
             `Invalid tick interval value: "${resultTickInterval[1]}". Skipping custom tick interval.`
