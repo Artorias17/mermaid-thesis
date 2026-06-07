@@ -20,8 +20,15 @@ const knownSets = new Set<string>();
 let currentSets: string[] | undefined;
 let indentMode = false;
 
-export const addSubsetData: VennDB['addSubsetData'] = (identifierList, label, size) => {
-  const sets = normalizeIdentifierList(identifierList).sort();
+export        /**
+        * Normalizes and sorts an identifier list, calculates a size value, and updates external state variables including a subsets array and current sets tracking.
+        *
+        * @param identifierList List of identifiers to normalize and sort
+        * @param label Optional text label for the subset
+        * @param size Optional size value, defaults to a formula based on list length
+        */
+       const addSubsetData: VennDB['addSubsetData'] = (identifierList, label, size) => {
+  const sets = normalizeIdentifierList(identifierList).sort((a, b) => a.localeCompare(b));
   const resolvedSize = size ?? 10 / Math.pow(identifierList.length, 2);
   currentSets = sets;
   if (sets.length === 1) {
@@ -54,7 +61,7 @@ const normalizeStyleValue = (value: string | undefined): string | undefined => {
 export const addTextData: VennDB['addTextData'] = (identifierList, id, label) => {
   const normalizedId = normalizeText(id);
   textNodes.push({
-    sets: normalizeIdentifierList(identifierList).sort(),
+    sets: normalizeIdentifierList(identifierList).sort((a, b) => a.localeCompare(b)),
     id: normalizedId,
     label: label ? normalizeText(label) : undefined,
   });
