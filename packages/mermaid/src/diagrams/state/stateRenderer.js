@@ -86,6 +86,18 @@ const getLabelWidth = (text) => {
   return text ? text.length * conf.fontSizeFactor : 1;
 };
 
+/**
+ * Constructs and renders a state diagram graph using Dagre layout, updating SVG elements with calculated positions. It returns an object containing the rendered state's dimensions and metadata.
+ *
+ * @param doc Input document statements defining the diagram structure
+ * @param diagram SVG container element for rendering graphics
+ * @param parentId Identifier for the parent state in nested diagrams
+ * @param altBkg Flag to toggle alternate background styling
+ * @param root Root DOM element for transformations
+ * @param domDocument DOM document instance for querying elements
+ * @param diagObj Diagram object containing state and relation data
+ * @returns Object containing the rendered state's ID, label, width, and height
+ */
 const renderDoc = (doc, diagram, parentId, altBkg, root, domDocument, diagObj) => {
   // Layout graph, Create a new directed graph
   const graph = new graphlib.Graph({
@@ -278,8 +290,8 @@ const renderDoc = (doc, diagram, parentId, altBkg, root, domDocument, diagObj) =
   stateBox = svgElem.getBBox();
 
   const stateInfo = {
-    id: parentId ? parentId : 'root',
-    label: parentId ? parentId : 'root',
+    id: parentId || 'root',
+    label: parentId || 'root',
     width: 0,
     height: 0,
   };
