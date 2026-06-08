@@ -111,13 +111,22 @@ const sanitizeNumberValue = (value: unknown, fallback: number): number => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 };
 
+/**
+ * This function attempts to parse an input value into a positive finite number, returning undefined if the conversion fails or the result is non-positive.
+ *
+ * @param value The input value to be validated and converted to a number.
+ * @returns A positive finite number if valid, otherwise undefined.
+ */
 const parseThemeFontSize = (value: unknown): number | undefined => {
-  const parsed =
-    typeof value === 'number'
-      ? value
-      : typeof value === 'string'
-        ? Number.parseFloat(value)
-        : Number.NaN;
+  let parsed: number;
+
+  if (typeof value === 'number') {
+    parsed = value;
+  } else if (typeof value === 'string') {
+    parsed = Number.parseFloat(value);
+  } else {
+    parsed = Number.NaN;
+  }
 
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };
