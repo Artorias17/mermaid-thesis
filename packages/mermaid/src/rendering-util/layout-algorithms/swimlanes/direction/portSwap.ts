@@ -104,7 +104,146 @@ interface PointLite {
  * direction to be preserved; this pass explicitly CHANGES the first
  * direction — the whole point.
  */
-export function portSwapToLShape(edges: Edge[], nodes: Node[]): void {
+export        /**
+        * Calculates three candidate points for a path segment based on source and destination geometry, orientation mode, and an offset delta.
+        *
+        * @param isHVH 
+        * @param srcInfo 
+        * @param dstInfo 
+        * @param p3 
+        * @param delta 
+        * @returns An object containing three PointLite objects (np0, np1, np2) representing the candidate path, or undefined if the calculation results in invalid or degenerate segments.
+        */
+       function buildCandidatePoints(
+  isHVH: boolean,
+  srcInfo: { cx: number; cy: number; rect: { left: number; right: number; top: number; bottom: number } },
+  dstInfo: { cx: number; cy: number },
+  p3: { x: number; y: number },
+  delta: number
+): { np0: PointLite; np1: PointLite; np2: PointLite } | undefined {
+  let np0: PointLite;
+  let np1: PointLite;
+  let np2: PointLite;
+
+  if (isHVH) {
+    const dstBelow = dstInfo.cy > srcInfo.cy;
+    const newSrcY = dstBelow ? srcInfo.rect.bottom : srcInfo.rect.top;
+    const newSrcX = srcInfo.cx + delta;
+
+    if (newSrcX <= srcInfo.rect.left + EPS || newSrcX >= srcInfo.rect.right - EPS) {
+      return undefined;
+    }
+
+    np0 = { x: newSrcX, y: newSrcY };
+    np1 = { x: newSrcX, y: p3.y };
+    np2 = { x: p3.x, y: p3.y };
+  } else {
+    const dstEast = dstInfo.cx > srcInfo.cx;
+    const newSrcX = dstEast ? srcInfo.rect.right : srcInfo.rect.left;
+    const newSrcY = srcInfo.cy + delta;
+
+    if (newSrcY <= srcInfo.rect.top + EPS || newSrcY >= srcInfo.rect.bottom - EPS) {
+      return undefined;
+    }
+
+    np0 = { x: newSrcX, y: newSrcY };
+    np1 = { x: p3.x, y: newSrcY };
+    np2 = { x: p3.x, y: p3.y };
+  }
+
+  const firstSegDegenerate = samePoint(np0, np1, EPS);
+  const secondSegDegenerate = samePoint(np1, np2, EPS);
+
+  if (firstSegDegenerate && secondSegDegenerate) {
+    return undefined;
+  }
+
+  return { np0, np1, np2 };
+}
+
+/**
+ * Validates a candidate set of three points defining two segments against node boundaries and existing edges to ensure no collisions or conflicts occur.
+ *
+ * @param candidate 
+ * @param edge 
+ * @param edges 
+ * @param realNodeRects 
+ * @param srcId 
+ * @param dstId 
+ * @returns boolean indicating whether the candidate points are valid (no collisions or conflicts).
+ */
+function validateCandidatePoints(
+  candidate: { np0: PointLite; np1: PointLite; np2: PointLite },
+  edge: Edge,
+  edges: Edge[],
+  realNodeRects: any[],
+  srcId: string,
+  dstId: string
+): boolean {
+  const { np0, np1, np2 } = candidate;
+
+  const firstSegDegenerate = samePoint(np0, np1, EPS);
+  const secondSegDegenerate = samePoint(np1, np2, EPS);
+
+  if (!firstSegDegenerate && segmentHitsAnyRect(np0, np1, realNodeRects, [srcId], 1)) {
+    return false;
+  }
+
+  if (!secondSegDegenerate && segmentHitsAnyRect(np1, np2, realNodeRects, [dstId], 1)) {
+    return false;
+  }
+
+  const firstSegConflicts =
+    !firstSegDegenerate &&
+    segmentConflictsWithAnyEdge(np0, np1, edges, edge, {
+      epsilon: EPS,
+      skipDegenerateOther: true,
+    });
+
+  const secondSegConflicts =
+    !secondSegDegenerate &&
+    segmentConflictsWithAnyEdge(np1, np2, edges, edge, {
+      epsilon: EPS,
+      skipDegenerateOther: true,
+    });
+
+  if (firstSegConflicts || secondSegConflicts) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Constructs a polyline from three candidate points, filtering out degenerate segments where consecutive points are identical.
+ *
+ * @param candidate 
+ * @returns An array of PointLite objects representing the resulting polyline, potentially excluding duplicate consecutive points.
+ */
+function buildFinalPolyline(
+  candidate: { np0: PointLite; np1: PointLite; np2: PointLite }
+): PointLite[] {
+  const { np0, np1, np2 } = candidate;
+
+  const firstSegDegenerate = samePoint(np0, np1, EPS);
+  const secondSegDegenerate = samePoint(np1, np2, EPS);
+
+  if (firstSegDegenerate) {
+    return [np1, np2];
+  } else if (secondSegDegenerate) {
+    return [np0, np1];
+  } else {
+    return [np0, np1, np2];
+  }
+}
+
+/**
+ * This function attempts to optimize edge routing by swapping source ports to convert three-segment HVH or VHV paths into two-segment L-shaped routes. It validates new point configurations against node bounds and edge collisions before updating the edge geometry.
+ *
+ * @param edges Array of edge objects to process for routing optimization
+ * @param nodes Array of node objects used for bound calculations and collision detection
+ */
+function portSwapToLShape(edges: Edge[], nodes: Node[]): void {
   const { nodeInfoById, realNodeRects } = collectRealNodeBounds(nodes);
 
   for (const edge of edges) {
@@ -116,121 +255,50 @@ export function portSwapToLShape(edges: Edge[], nodes: Node[]): void {
       continue;
     }
 
-    // Dedupe consecutive identical points (raykov / endpoint-clip can
-    // produce duplicates). We operate on the DEDUPED polyline but write
-    // back without duplicates too — the rendering-handoff pass later
-    // re-duplicates endpoints for the intersect-rect guard.
     const route = classifyThreeSegmentRoute(dedupeConsecutivePoints(pts, EPS), EPS);
     if (!route) {
       continue;
     }
 
-    const { p3 } = route;
-    const isHVH = route.kind === 'HVH';
-
     const nodePair = getNodePairGeometry(edge, nodeInfoById, EPS);
     if (!nodePair) {
       continue;
     }
-    const { srcId, dstId, srcInfo, dstInfo, collinearX, collinearY } = nodePair;
 
-    // Skip collinear src/dst — straightenCollinearSiblingDetours handles those.
-    if (collinearX || collinearY) {
+    if (nodePair.collinearX || nodePair.collinearY) {
       continue;
     }
 
-    // Build candidate new polyline.
-    // H-V-H: swap src E/W face → N/S face. Preserve dst port (p3).
-    //   new p0 = (src.cx + δ, dst-below ? src.bottom : src.top)
-    //   new p1 = (src.cx + δ, p3.y)
-    //   new p2 = p3
-    // V-H-V symmetric.
+    const { p3 } = route;
+    const isHVH = route.kind === 'HVH';
+    const { srcId, dstId, srcInfo, dstInfo } = nodePair;
+
     let newPts: PointLite[] | undefined;
-    const srcRect = srcInfo.rect;
 
     for (const delta of TRY_DELTAS) {
-      let np0: PointLite;
-      let np1: PointLite;
-      let np2: PointLite;
-
-      if (isHVH) {
-        const dstBelow = dstInfo.cy > srcInfo.cy;
-        const newSrcY = dstBelow ? srcRect.bottom : srcRect.top;
-        const newSrcX = srcInfo.cx + delta;
-        // Must lie strictly within src face span (exclusive of corners).
-        if (newSrcX <= srcRect.left + EPS || newSrcX >= srcRect.right - EPS) {
-          continue;
-        }
-        np0 = { x: newSrcX, y: newSrcY };
-        np1 = { x: newSrcX, y: p3.y };
-        np2 = { x: p3.x, y: p3.y };
-      } else {
-        // isVHV
-        const dstEast = dstInfo.cx > srcInfo.cx;
-        const newSrcX = dstEast ? srcRect.right : srcRect.left;
-        const newSrcY = srcInfo.cy + delta;
-        if (newSrcY <= srcRect.top + EPS || newSrcY >= srcRect.bottom - EPS) {
-          continue;
-        }
-        np0 = { x: newSrcX, y: newSrcY };
-        np1 = { x: p3.x, y: newSrcY };
-        np2 = { x: p3.x, y: p3.y };
-      }
-
-      // Degenerate: if np1 === np2, the "L" collapses to a straight line.
-      // Accept it (even better than a 1-bend L), but keep it as 2 pts.
-      const firstSegDegenerate = samePoint(np0, np1, EPS);
-      const secondSegDegenerate = samePoint(np1, np2, EPS);
-      if (firstSegDegenerate && secondSegDegenerate) {
+      const candidate = buildCandidatePoints(
+        isHVH,
+        srcInfo,
+        dstInfo,
+        p3,
+        delta
+      );
+      if (!candidate) {
         continue;
       }
 
-      // Guard 3: no edge-node collisions. Seg 1 may touch src; seg 2 may
-      // touch dst. Excluding those ids from the hit check.
-      if (!firstSegDegenerate && segmentHitsAnyRect(np0, np1, realNodeRects, [srcId], 1)) {
-        continue;
-      }
-      if (!secondSegDegenerate && segmentHitsAnyRect(np1, np2, realNodeRects, [dstId], 1)) {
-        continue;
-      }
-
-      // Guard 5: label overlap is checked by anchorLabelsToPolyline which
-      // runs AFTER this pass and re-anchors each label onto its owning
-      // edge's polyline (with along-segment parametric retry from iter
-      // 14). At this pipeline stage labels still sit at stale Sugiyama
-      // positions so a label-rect check here would reject against
-      // positions that will imminently be moved. If anchorLabelsToPolyline
-      // cannot find any legal anchor on the rewritten polyline,
-      // validateLayout's label-on-edge-segment invariant will flag it at
-      // DDLT level 1. Deliberately not checked here.
-
-      // Guards 2 + 4: check every other edge's every segment for a
-      // perpendicular crossing or a collinear-axis overlap with EITHER
-      // of the new segments.
-      const firstSegConflicts =
-        !firstSegDegenerate &&
-        segmentConflictsWithAnyEdge(np0, np1, edges, edge, {
-          epsilon: EPS,
-          skipDegenerateOther: true,
-        });
-      const secondSegConflicts =
-        !secondSegDegenerate &&
-        segmentConflictsWithAnyEdge(np1, np2, edges, edge, {
-          epsilon: EPS,
-          skipDegenerateOther: true,
-        });
-      if (firstSegConflicts || secondSegConflicts) {
+      if (!validateCandidatePoints(
+        candidate,
+        edge,
+        edges,
+        realNodeRects,
+        srcId,
+        dstId
+      )) {
         continue;
       }
 
-      // All guards pass. Build the final polyline.
-      if (firstSegDegenerate) {
-        newPts = [np1, np2];
-      } else if (secondSegDegenerate) {
-        newPts = [np0, np1];
-      } else {
-        newPts = [np0, np1, np2];
-      }
+      newPts = buildFinalPolyline(candidate);
       break;
     }
 
