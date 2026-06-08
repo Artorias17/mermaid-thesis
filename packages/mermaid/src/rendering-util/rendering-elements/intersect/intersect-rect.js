@@ -1,15 +1,22 @@
+/**
+ * Calculates the intersection point on a rectangular node's boundary along the line connecting its center to a given point. Returns the absolute coordinates of this intersection.
+ *
+ * @param node Defines the rectangular node geometry with x, y, width, and height properties
+ * @param point Defines the target point coordinates used to determine the intersection direction
+ * @returns Object containing x and y coordinates of the calculated intersection point
+ */
 const intersectRect = (node, point) => {
-  var x = node.x;
-  var y = node.y;
+  const x = node.x;
+  const y = node.y;
 
   // Rectangle intersection algorithm from:
   // https://math.stackexchange.com/questions/108113/find-edge-between-two-boxes
-  var dx = point.x - x;
-  var dy = point.y - y;
-  var w = node.width / 2;
-  var h = node.height / 2;
+  const dx = point.x - x;
+  const dy = point.y - y;
+  let w = node.width / 2;
+  let h = node.height / 2;
 
-  var sx, sy;
+  let sx, sy;
   if (Math.abs(dy) * w > Math.abs(dx) * h) {
     // Intersection is top or bottom of rect.
     if (dy < 0) {
