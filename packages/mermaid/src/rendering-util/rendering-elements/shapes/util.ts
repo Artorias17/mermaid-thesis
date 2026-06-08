@@ -85,18 +85,26 @@ export const labelHelper = async <T extends SVGGraphicsElement>(
   labelEl.insert('rect', ':first-child');
   return { shapeSvg, bbox, halfPadding, label: labelEl };
 };
-export const insertLabel = async <T extends SVGGraphicsElement>(
+export        /**
+        * This asynchronous function creates and configures an SVG label element within a D3 selection, handling text rendering, sizing, and positioning based on provided options.
+        *
+        * @param parent The D3 selection representing the parent SVG element where the label will be inserted
+        * @param label The text content to be displayed within the label
+        * @param options Configuration object defining styling, layout, and rendering behavior for the label
+        * @returns An object containing the parent SVG selection, bounding box dimensions, half padding value, and the created label element
+        */
+       const insertLabel = async <T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   label: string,
   options: {
-    labelStyle?: string | undefined;
-    icon?: boolean | undefined;
-    img?: string | undefined;
-    useHtmlLabels?: boolean | undefined;
+    labelStyle?: string;
+    icon?: boolean;
+    img?: string;
+    useHtmlLabels?: boolean;
     padding: number;
-    width?: number | undefined;
-    centerLabel?: boolean | undefined;
-    addSvgBackground?: boolean | undefined;
+    width?: number;
+    centerLabel?: boolean;
+    addSvgBackground?: boolean;
   }
 ) => {
   const useHtmlLabels = options.useHtmlLabels ?? getEffectiveHtmlLabels(getConfig());
