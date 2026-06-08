@@ -7,7 +7,15 @@ import type { D3Selection } from '../../../types.js';
 import { getConfig } from '../../../config.js';
 import { getEffectiveHtmlLabels } from '../../../config.js';
 
-export async function note<T extends SVGGraphicsElement>(
+export        /**
+        * Renders a note shape within an SVG diagram using D3 and Rough.js, applying theme variables, labels, and intersection logic based on node configuration.
+        *
+        * @param parent The parent D3 selection where the note element will be appended.
+        * @param node The data object containing properties for the note's appearance and behavior.
+        * @param options Configuration object containing theme variables for styling the note.
+        * @returns D3Selection<SVGGraphicsElement>
+        */
+       async function note<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node,
   { config: { themeVariables } }: ShapeRenderOptions
@@ -26,8 +34,9 @@ export async function note<T extends SVGGraphicsElement>(
   const { cssStyles } = node;
 
   // add the rect
-  // @ts-ignore TODO: Fix rough typings
-  const rc = rough.svg(shapeSvg);
+  const rc = rough.svg(shapeSvg) as unknown as {
+    rectangle(x: number, y: number, width: number, height: number, options: any): SVGGraphicsElement;
+  };
   const options = userNodeOverrides(node, {
     fill: themeVariables.noteBkgColor,
     stroke: themeVariables.noteBorderColor,
