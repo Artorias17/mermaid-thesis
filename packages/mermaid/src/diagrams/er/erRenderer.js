@@ -33,14 +33,12 @@ export const setConf = function (cnf) {
 };
 
 /**
- * Draw attributes for an entity
+ * This function renders attribute details for an entity in an ER diagram by creating text nodes and background rectangles within an SVG group. It calculates layout dimensions based on attribute content and returns the final bounding box.
  *
- * @param groupNode The svg group node for the entity
- * @param entityTextNode The svg node for the entity label text
- * @param attributes An array of attributes defined for the entity (each attribute has a type and a
- *   name)
- * @returns {object} The bounding box of the entity, after attributes have been added. The bounding
- *   box has a .width and .height
+ * @param groupNode The SVG group element where attribute elements will be appended
+ * @param entityTextNode The text node representing the entity label to be positioned
+ * @param attributes List of attribute objects containing type, name, key types, and comments
+ * @returns Object containing width and height properties representing the calculated bounding box
  */
 const drawAttributes = (groupNode, entityTextNode, attributes) => {
   const heightPadding = conf.entityPadding / 3; // Padding internal to attribute boxes
@@ -218,7 +216,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
         .attr('width', maxTypeWidth + widthPadding * 2 + spareColumnWidth)
         .attr('height', attributeNode.height + heightPadding * 2);
 
-      const nameXOffset = parseFloat(typeRect.attr('x')) + parseFloat(typeRect.attr('width'));
+      const nameXOffset = Number.parseFloat(typeRect.attr('x')) + Number.parseFloat(typeRect.attr('width'));
 
       // Position the name attribute
       attributeNode.nn.attr(
@@ -236,7 +234,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
         .attr('height', attributeNode.height + heightPadding * 2);
 
       let keyTypeAndCommentXOffset =
-        parseFloat(nameRect.attr('x')) + parseFloat(nameRect.attr('width'));
+        Number.parseFloat(nameRect.attr('x')) + Number.parseFloat(nameRect.attr('width'));
 
       if (hasKeyType) {
         // Position the key type attribute
@@ -255,7 +253,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
           .attr('height', attributeNode.height + heightPadding * 2);
 
         keyTypeAndCommentXOffset =
-          parseFloat(keyTypeRect.attr('x')) + parseFloat(keyTypeRect.attr('width'));
+          Number.parseFloat(keyTypeRect.attr('x')) + Number.parseFloat(keyTypeRect.attr('width'));
       }
 
       if (hasComment) {
