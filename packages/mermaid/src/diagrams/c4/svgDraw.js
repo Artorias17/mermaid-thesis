@@ -597,17 +597,20 @@ const _drawTextCandidateFunc = (function () {
     }
   }
 
-  /**
-   * @param {any} content
-   * @param {any} g
-   * @param {any} x
-   * @param {any} y
-   * @param {any} width
-   * @param {any} height
-   * @param {any} textAttrs
-   * @param {any} conf
+    /**
+   * This function appends an SVG foreignObject containing centered HTML text to a specified group element within a D3 visualization. It also invokes helper functions to handle fallback text rendering and apply styling attributes.
+   *
+   * @param content The text content to display
+   * @param g The D3 selection or group to append elements to
+   * @param x The horizontal position coordinate
+   * @param y The vertical position coordinate
+   * @param width The width of the foreignObject
+   * @param height The height of the foreignObject
+   * @param textAttrs Attributes to apply to the text element
+   * @param conf Configuration options for rendering
    */
-  function byFo(content, g, x, y, width, height, textAttrs, conf) {
+  function byFo(content, g, position, textAttrs, conf) {
+    const { x, y, width, height } = position;
     const s = g.append('switch');
     const f = s
       .append('foreignObject')
@@ -631,7 +634,7 @@ const _drawTextCandidateFunc = (function () {
 
     byTspan(content, s, x, y, width, height, textAttrs, conf);
     _setTextAttrs(text, textAttrs);
-  }
+}
 
   /**
    * @param {any} toText
