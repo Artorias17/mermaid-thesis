@@ -556,9 +556,14 @@ function applyNodePropertyBorders(rect, borders, totalWidth, totalHeight) {
   rect.attr('stroke-dasharray', strokeDashArray.join(' '));
 }
 
+/**
+ * Asynchronously constructs an SVG node element containing a label, title, and description, calculating dimensions and positioning for proper alignment within a diagram.
+ *
+ * @param parent The parent D3 selection or SVG element to append the node structure to
+ * @param node The data object containing node properties such as classes, id, labelText, and padding
+ * @returns The D3 selection of the created SVG group element representing the node
+ */
 const rectWithTitle = async (parent, node) => {
-  // const { shapeSvg, bbox, halfPadding } = labelHelper(parent, node, 'node ' + node.classes);
-
   let classes;
   if (!node.classes) {
     classes = 'node default';
@@ -573,13 +578,11 @@ const rectWithTitle = async (parent, node) => {
 
   // Create the title label and insert it after the rect
   const rect = shapeSvg.insert('rect', ':first-child');
-  // const innerRect = shapeSvg.insert('rect');
   const innerLine = shapeSvg.insert('line');
 
   const label = shapeSvg.insert('g').attr('class', 'label');
 
   const text2 = node.labelText.flat ? node.labelText.flat() : node.labelText;
-  // const text2 = typeof text2prim === 'object' ? text2prim[0] : text2prim;
 
   let title = '';
   if (typeof text2 === 'object') {
@@ -616,13 +619,10 @@ const rectWithTitle = async (parent, node) => {
     dv.attr('width', bbox.width);
     dv.attr('height', bbox.height);
   }
-  // bbox = label.getBBox();
-  // log.info(descr);
   const halfPadding = node.padding / 2;
   select(descr).attr(
     'transform',
     'translate( ' +
-      // (titleBox.width - bbox.width) / 2 +
       (bbox.width > titleBox.width ? 0 : (titleBox.width - bbox.width) / 2) +
       ', ' +
       (titleBox.height + halfPadding + 5) +
@@ -631,18 +631,14 @@ const rectWithTitle = async (parent, node) => {
   select(text).attr(
     'transform',
     'translate( ' +
-      // (titleBox.width - bbox.width) / 2 +
       (bbox.width < titleBox.width ? 0 : -(titleBox.width - bbox.width) / 2) +
       ', ' +
       0 +
       ')'
   );
-  // Get the size of the label
 
-  // Bounding box for title and text
   bbox = label.node().getBBox();
 
-  // Center the label
   label.attr(
     'transform',
     'translate(' + -bbox.width / 2 + ', ' + (-bbox.height / 2 - halfPadding + 3) + ')'
