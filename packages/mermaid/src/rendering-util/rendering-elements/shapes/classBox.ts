@@ -10,7 +10,62 @@ import { textHelper } from '../../../diagrams/class/shapeUtil.js';
 import { evaluate } from '../../../diagrams/common/common.js';
 import type { D3Selection } from '../../../types.js';
 
-export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
+export        /**
+        * Calculates the additional height adjustment based on rendering conditions and content counts.
+        *
+        * @param renderExtraBox 
+        * @param padding 
+        * @param membersLength 
+        * @param methodsLength 
+        * @returns A number representing the height adjustment: double padding if extra box is rendered, negative padding if no members or methods exist, otherwise zero.
+        */
+       function calculateExtraHeight(
+  renderExtraBox: boolean,
+  padding: number,
+  membersLength: number,
+  methodsLength: number
+): number {
+  if (renderExtraBox) {
+    return padding * 2;
+  }
+  if (membersLength === 0 && methodsLength === 0) {
+    return -padding;
+  }
+  return 0;
+}
+
+/**
+ * Calculates the vertical Y offset based on rendering conditions and content counts.
+ *
+ * @param renderExtraBox 
+ * @param padding 
+ * @param membersLength 
+ * @param methodsLength 
+ * @returns The calculated Y offset value as a number.
+ */
+function calculateYOffset(
+  renderExtraBox: boolean,
+  padding: number,
+  membersLength: number,
+  methodsLength: number
+): number {
+  if (renderExtraBox) {
+    return padding;
+  }
+  if (membersLength === 0 && methodsLength === 0) {
+    return -padding / 2;
+  }
+  return 0;
+}
+
+/**
+ * This function renders a UML class box diagram element using D3 and Rough.js. It handles layout calculations, text positioning, and styling based on configuration and node data.
+ *
+ * @param parent Parent D3 selection for appending the SVG elements
+ * @param node Data object containing class structure and styling information
+ * @returns D3Selection containing the rendered SVG elements for the class box
+ */
+async function classBox<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
   const config = getConfig();
   const { themeVariables } = config;
   const { useGradient } = themeVariables;
@@ -62,25 +117,26 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
 
   const x = -w / 2;
   const y = -h / 2;
-  let extraHeight = renderExtraBox
-    ? PADDING * 2
-    : classNode.members.length === 0 && classNode.methods.length === 0
-      ? -PADDING
-      : 0;
+  let extraHeight = calculateExtraHeight(
+    renderExtraBox,
+    PADDING,
+    classNode.members.length,
+    classNode.methods.length
+  );
   if (nodeHeightGreater) {
     extraHeight = PADDING * 2;
   }
 
   // Create and center rectangle
+  const yOffset = calculateYOffset(
+    renderExtraBox,
+    PADDING,
+    classNode.members.length,
+    classNode.methods.length
+  );
   const roughRect = rc.rectangle(
     x - PADDING,
-    y -
-      PADDING -
-      (renderExtraBox
-        ? PADDING
-        : classNode.members.length === 0 && classNode.methods.length === 0
-          ? -PADDING / 2
-          : 0),
+    y - PADDING - yOffset,
     w + 2 * PADDING,
     h + 2 * PADDING + extraHeight,
     options
@@ -107,13 +163,7 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
       labelGroupHeight +
       y +
       PADDING -
-      (y -
-        PADDING -
-        (renderExtraBox
-          ? PADDING
-          : classNode.members.length === 0 && classNode.methods.length === 0
-            ? -PADDING / 2
-            : 0))) /
+      (y - PADDING - yOffset)) /
     2;
   // Rect is centered so now adjust labels.
   // TODO: Fix types
@@ -136,11 +186,7 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
       translateY +
       y +
       PADDING -
-      (renderExtraBox
-        ? PADDING
-        : classNode.members.length === 0 && classNode.methods.length === 0
-          ? -PADDING / 2
-          : 0);
+      yOffset;
     if (text.attr('class').includes('methods-group')) {
       const membersGroupHeightForMethods = Math.max(membersGroupHeight, GAP / 2);
       if (nodeHeightGreater) {
