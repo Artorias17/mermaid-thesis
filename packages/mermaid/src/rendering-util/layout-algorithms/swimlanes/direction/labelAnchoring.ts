@@ -12,17 +12,14 @@ import type { RectBounds } from './geometry.js';
 
 const EPS = 1e-3;
 
-export function anchorLabelsToPolyline(edges: Edge[], nodeByIdMap: Map<string, Node>): void {
-  // Build a set of foreign polylines once for overlap checks. Labelled
-  // originals that haven't been anchored yet are still included — their
-  // polylines exist, even if their labels haven't moved.
-  type RectLite = RectBounds;
-  interface SegmentLite {
-    edgeId: string;
-    p1: { x: number; y: number };
-    p2: { x: number; y: number };
-  }
-  const allEdgeSegments: SegmentLite[] = [];
+export        /**
+        * Iterates through an array of edges, filtering out layout-only edges and those with fewer than two points, then decomposes the remaining edges into individual line segments.
+        *
+        * @param edges 
+        * @returns An array of objects representing line segments, each containing the edge ID and the coordinates for the start (p1) and end (p2) points.
+        */
+       function buildAllEdgeSegments(edges: Edge[]): { edgeId: string; p1: { x: number; y: number }; p2: { x: number; y: number } }[] {
+  const allEdgeSegments: { edgeId: string; p1: { x: number; y: number }; p2: { x: number; y: number } }[] = [];
   for (const other of edges) {
     if (other.isLayoutOnly) {
       continue;
@@ -35,23 +32,29 @@ export function anchorLabelsToPolyline(edges: Edge[], nodeByIdMap: Map<string, N
       allEdgeSegments.push({ edgeId: other.id, p1: pts[i], p2: pts[i + 1] });
     }
   }
+  return allEdgeSegments;
+}
 
-  const foreignNodeRects: { nodeId: string; rect: RectLite }[] = [];
-  // Collect top-level lane groups so we can re-assign a label's parentId to
-  // whichever lane geometrically contains its anchored position. Without
-  // this, labels whose anchor crosses a lane boundary are reported as
-  // node-overlap violations against sibling lane groups.
-  const laneGroups: { id: string; rect: RectLite }[] = [];
+/**
+ * Iterates over a map of nodes to classify them as either foreign nodes or lane groups, computing their bounding rectangles.
+ *
+ * @param nodeByIdMap 
+ * @returns An object containing two arrays: 'foreignNodeRects' for non-group, non-edge-label nodes and 'laneGroups' for top-level groups, each entry including the node ID and its RectBounds.
+ */
+function buildNodeRectsAndLaneGroups(nodeByIdMap: Map<string, Node>): {
+  foreignNodeRects: { nodeId: string; rect: RectBounds }[];
+  laneGroups: { id: string; rect: RectBounds }[];
+} {
+  const foreignNodeRects: { nodeId: string; rect: RectBounds }[] = [];
+  const laneGroups: { id: string; rect: RectBounds }[] = [];
+
   for (const n of nodeByIdMap.values()) {
     const isGroup = n.isGroup;
     const parentId = n.parentId;
     if (isGroup && !parentId) {
       const rect = rectOfNodeBounds(n);
       if (rect) {
-        laneGroups.push({
-          id: n.id,
-          rect,
-        });
+        laneGroups.push({ id: n.id, rect });
       }
       continue;
     }
@@ -65,64 +68,334 @@ export function anchorLabelsToPolyline(edges: Edge[], nodeByIdMap: Map<string, N
     if (!rect) {
       continue;
     }
-    foreignNodeRects.push({
-      nodeId: n.id,
-      rect,
-    });
+    foreignNodeRects.push({ nodeId: n.id, rect });
   }
 
-  // Inflation margin for foreign-edge / foreign-node proximity. The layout
-  // validator's `edge-border-hugging` check fires when a polyline runs
-  // within ~2u of a label's visual border (EPS_BORDER). Inflate the label
-  // rect we test by a little more than that when rejecting candidates, so
-  // no chosen placement will trigger the hug check. 3u preserves the buffer
-  // used by the old pre-label detour pass.
-  const LABEL_PLACEMENT_BUFFER = 3;
+  return { foreignNodeRects, laneGroups };
+}
 
-  const labelOverlapsAnything = (labelId: string, edgeId: string, rect: RectLite): boolean => {
-    const buffered = inflateRect(rect, LABEL_PLACEMENT_BUFFER);
-    for (const { nodeId, rect: nr } of foreignNodeRects) {
-      if (nodeId === labelId) {
-        continue;
-      }
-      if (rectsOverlap(buffered, nr)) {
-        return true;
-      }
-    }
-    for (const s of allEdgeSegments) {
-      if (s.edgeId === edgeId) {
-        continue;
-      }
-      if (segmentBoundsOverlapRect(s.p1, s.p2, buffered)) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const placedLabelRects: { labelId: string; rect: RectLite }[] = [];
-
-  const findContainingLane = (rect: RectLite): string | undefined => {
-    for (const { id, rect: laneRect } of laneGroups) {
-      if (rectContainsRect(laneRect, rect)) {
-        return id;
-      }
-    }
-    return undefined;
-  };
-
-  const overlapsPlacedLabel = (labelId: string, rect: RectLite): boolean =>
-    placedLabelRects.some(
-      (placed) => placed.labelId !== labelId && rectsOverlap(rect, placed.rect)
-    );
-
-  interface SegmentCandidate {
+/**
+ * Analyzes a sequence of 2D points to extract horizontal and vertical line segments between consecutive points, excluding diagonal lines and negligible distances based on an internal threshold.
+ *
+ * @param pts 
+ * @returns An array of segment objects containing the index, length, orientation, and midpoint coordinates for each valid segment.
+ */
+function collectSegments(pts: { x: number; y: number }[]): {
+  idx: number;
+  length: number;
+  orientation: 'horizontal' | 'vertical';
+  midX: number;
+  midY: number;
+}[] {
+  const segments: {
     idx: number;
     length: number;
     orientation: 'horizontal' | 'vertical';
     midX: number;
     midY: number;
+  }[] = [];
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    const dx = Math.abs(a.x - b.x);
+    const dy = Math.abs(a.y - b.y);
+    if (dx < EPS && dy < EPS) {
+      continue;
+    }
+    if (dx >= EPS && dy >= EPS) {
+      continue;
+    }
+    segments.push({
+      idx: i,
+      length: dx + dy,
+      orientation: dx >= EPS ? 'horizontal' : 'vertical',
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+    });
   }
+
+  return segments;
+}
+
+/**
+ * 
+ *
+ * @returns unknown
+ */
+function filterMiddleSegments(
+  segments: {
+    idx: number;
+    length: number;
+    orientation: 'horizontal' | 'vertical';
+    midX: number;
+    midY: number;
+  }[]
+): {
+  idx: number;
+  length: number;
+  orientation: 'horizontal' | 'vertical';
+  midX: number;
+  midY: number;
+}[] {
+  if (segments.length < 3) {
+    return segments;
+  }
+  return segments.filter((s) => s.idx > 0 && s.idx < segments.length - 1);
+}
+
+/**
+ * Calculates a valid placement for an edge label by evaluating candidate segments against collision constraints and lane boundaries.
+ *
+ * @param edge 
+ * @param labelId 
+ * @param pts 
+ * @param lw 
+ * @param lh 
+ * @param labelLongAxis 
+ * @param poolBase 
+ * @param segments 
+ * @param allEdgeSegments 
+ * @param foreignNodeRects 
+ * @param laneGroups 
+ * @param placedLabelRects 
+ * @returns An object containing the lane ID and anchor coordinates if a valid placement is found, otherwise undefined.
+ */
+function findPlacement(
+  edge: Edge,
+  labelId: string,
+  pts: { x: number; y: number }[],
+  lw: number,
+  lh: number,
+  labelLongAxis: 'horizontal' | 'vertical',
+  poolBase: {
+    idx: number;
+    length: number;
+    orientation: 'horizontal' | 'vertical';
+    midX: number;
+    midY: number;
+  }[],
+  segments: {
+    idx: number;
+    length: number;
+    orientation: 'horizontal' | 'vertical';
+    midX: number;
+    midY: number;
+  }[],
+  allEdgeSegments: { edgeId: string; p1: { x: number; y: number }; p2: { x: number; y: number } }[],
+  foreignNodeRects: { nodeId: string; rect: RectBounds }[],
+  laneGroups: { id: string; rect: RectBounds }[],
+  placedLabelRects: { labelId: string; rect: RectBounds }[]
+): { laneId: string; anchor: { midX: number; midY: number } } | undefined {
+  const tryPool = (
+    pool: {
+      idx: number;
+      length: number;
+      orientation: 'horizontal' | 'vertical';
+      midX: number;
+      midY: number;
+    }[]
+  ): { laneId: string; anchor: { midX: number; midY: number } } | undefined => {
+    const rankedPool = rankSegments(pool, lw, lh, labelLongAxis);
+    for (const seg of rankedPool) {
+      for (const t of [0.5, 0.25, 0.75, 0.15, 0.85]) {
+        const anchor = anchorAtT(seg, pts, t);
+        const rect = rectFromCenterSize(anchor.midX, anchor.midY, lw, lh);
+        const laneId = findContainingLane(rect, laneGroups);
+        if (!laneId) {
+          continue;
+        }
+        if (overlapsPlacedLabel(labelId, rect, placedLabelRects)) {
+          continue;
+        }
+        if (!labelOverlapsAnything(labelId, edge.id, rect, foreignNodeRects, allEdgeSegments)) {
+          return { laneId, anchor };
+        }
+      }
+    }
+    return undefined;
+  };
+
+  const findLaneContainingFallback = (
+    pool: {
+      idx: number;
+      length: number;
+      orientation: 'horizontal' | 'vertical';
+      midX: number;
+      midY: number;
+    }[]
+  ): { laneId: string; anchor: { midX: number; midY: number } } | undefined => {
+    const rankedPool = rankSegments(pool, lw, lh, labelLongAxis);
+    for (const seg of rankedPool) {
+      const rect = rectFromCenterSize(seg.midX, seg.midY, lw, lh);
+      const laneId = findContainingLane(rect, laneGroups);
+      if (laneId && !overlapsPlacedLabel(labelId, rect, placedLabelRects)) {
+        return { laneId, anchor: { midX: seg.midX, midY: seg.midY } };
+      }
+    }
+    return undefined;
+  };
+
+  return (
+    tryPool(poolBase) ??
+    (poolBase.length < segments.length ? tryPool(segments) : undefined) ??
+    findLaneContainingFallback(segments)
+  );
+}
+
+/**
+ * Ranks and sorts an array of segments based on their suitability for label placement, prioritizing segments that fit the label dimensions, match the preferred orientation, and have greater length.
+ *
+ * @param pool 
+ * @param lw 
+ * @param lh 
+ * @param labelLongAxis 
+ * @returns A new array of segment objects sorted by priority: fit capability, orientation match, and descending length.
+ */
+function rankSegments(
+  pool: {
+    idx: number;
+    length: number;
+    orientation: 'horizontal' | 'vertical';
+    midX: number;
+    midY: number;
+  }[],
+  lw: number,
+  lh: number,
+  labelLongAxis: 'horizontal' | 'vertical'
+): {
+  idx: number;
+  length: number;
+  orientation: 'horizontal' | 'vertical';
+  midX: number;
+  midY: number;
+}[] {
+  return [...pool].sort((a, b) => {
+    const aFits = a.length >= (a.orientation === 'horizontal' ? lw : lh) + 2;
+    const bFits = b.length >= (b.orientation === 'horizontal' ? lw : lh) + 2;
+    if (aFits !== bFits) {
+      return aFits ? -1 : 1;
+    }
+    const aLongAxis = a.orientation === labelLongAxis;
+    const bLongAxis = b.orientation === labelLongAxis;
+    if (aLongAxis !== bLongAxis) {
+      return aLongAxis ? -1 : 1;
+    }
+    return b.length - a.length;
+  });
+}
+
+/**
+ * Calculates the interpolated coordinates along a segment defined by two consecutive points in the provided array based on a factor t.
+ *
+ * @param seg 
+ * @param pts 
+ * @param t 
+ * @returns An object containing the interpolated midX and midY coordinates.
+ */
+function anchorAtT(
+  seg: {
+    idx: number;
+    length: number;
+    orientation: 'horizontal' | 'vertical';
+    midX: number;
+    midY: number;
+  },
+  pts: { x: number; y: number }[],
+  t: number
+): { midX: number; midY: number } {
+  const a = pts[seg.idx];
+  const b = pts[seg.idx + 1];
+  return {
+    midX: a.x + (b.x - a.x) * t,
+    midY: a.y + (b.y - a.y) * t,
+  };
+}
+
+/**
+ * Finds the identifier of the lane group whose bounding rectangle contains the given rectangle.
+ *
+ * @param rect 
+ * @param laneGroups 
+ * @returns The string id of the containing lane group, or undefined if no match is found.
+ */
+function findContainingLane(
+  rect: RectBounds,
+  laneGroups: { id: string; rect: RectBounds }[]
+): string | undefined {
+  for (const { id, rect: laneRect } of laneGroups) {
+    if (rectContainsRect(laneRect, rect)) {
+      return id;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Determines whether the provided label's bounding box overlaps with any other already placed label's bounding box.
+ *
+ * @param labelId 
+ * @param rect 
+ * @param placedLabelRects 
+ * @returns True if the label overlaps with any other placed label; false otherwise.
+ */
+function overlapsPlacedLabel(
+  labelId: string,
+  rect: RectBounds,
+  placedLabelRects: { labelId: string; rect: RectBounds }[]
+): boolean {
+  return placedLabelRects.some(
+    (placed) => placed.labelId !== labelId && rectsOverlap(rect, placed.rect)
+  );
+}
+
+/**
+ * Checks if the provided label bounding box overlaps with any foreign nodes or edge segments, excluding the label's own node and edge. A 3-pixel buffer is applied to the label rect before checking.
+ *
+ * @param labelId 
+ * @param edgeId 
+ * @param rect 
+ * @param foreignNodeRects 
+ * @param allEdgeSegments 
+ * @returns boolean - Returns true if the label overlaps with any other node or edge segment; false otherwise.
+ */
+function labelOverlapsAnything(
+  labelId: string,
+  edgeId: string,
+  rect: RectBounds,
+  foreignNodeRects: { nodeId: string; rect: RectBounds }[],
+  allEdgeSegments: { edgeId: string; p1: { x: number; y: number }; p2: { x: number; y: number } }[]
+): boolean {
+  const buffered = inflateRect(rect, 3);
+  for (const { nodeId, rect: nr } of foreignNodeRects) {
+    if (nodeId === labelId) {
+      continue;
+    }
+    if (rectsOverlap(buffered, nr)) {
+      return true;
+    }
+  }
+  for (const s of allEdgeSegments) {
+    if (s.edgeId === edgeId) {
+      continue;
+    }
+    if (segmentBoundsOverlapRect(s.p1, s.p2, buffered)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Calculates optimal positions for edge labels along polyline segments, ensuring they avoid overlaps with other diagram elements and remain within valid lane boundaries.
+ *
+ * @param edges Array of edge objects containing polyline points and label references
+ * @param nodeByIdMap Map of node IDs to node objects for geometry and lane lookup
+ */
+function anchorLabelsToPolyline(edges: Edge[], nodeByIdMap: Map<string, Node>): void {
+  const allEdgeSegments = buildAllEdgeSegments(edges);
+  const { foreignNodeRects, laneGroups } = buildNodeRectsAndLaneGroups(nodeByIdMap);
+  const placedLabelRects: { labelId: string; rect: RectBounds }[] = [];
 
   for (const edge of edges) {
     if (edge.isLayoutOnly) {
@@ -146,129 +419,29 @@ export function anchorLabelsToPolyline(edges: Edge[], nodeByIdMap: Map<string, N
       continue;
     }
 
-    // Collect every non-zero segment with orientation.
-    const segments: SegmentCandidate[] = [];
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i];
-      const b = pts[i + 1];
-      const dx = Math.abs(a.x - b.x);
-      const dy = Math.abs(a.y - b.y);
-      if (dx < EPS && dy < EPS) {
-        continue;
-      }
-      if (dx >= EPS && dy >= EPS) {
-        continue; // non-orthogonal — should not happen post-orthogonalize
-      }
-      segments.push({
-        idx: i,
-        length: dx + dy,
-        orientation: dx >= EPS ? 'horizontal' : 'vertical',
-        midX: (a.x + b.x) / 2,
-        midY: (a.y + b.y) / 2,
-      });
-    }
-
+    const segments = collectSegments(pts);
     if (segments.length === 0) {
       continue;
     }
 
-    // §118: middle segments only (exclude first and last). Fall back to
-    // any segment if the polyline has fewer than 3 segments (the paper is
-    // silent on degenerate cases — Mermaid calibration).
-    const middleSegments =
-      segments.length >= 3
-        ? segments.filter((s) => s.idx > 0 && s.idx < segments.length - 1)
-        : segments;
+    const middleSegments = filterMiddleSegments(segments);
     const poolBase = middleSegments.length > 0 ? middleSegments : segments;
+    const labelLongAxis = lw >= lh ? 'horizontal' : 'vertical';
 
-    // Label long axis: horizontal if wider than tall, else vertical. The
-    // label is drawn horizontally inside its bbox regardless, so the long
-    // axis only drives preference, not hard filtering.
-    const labelLongAxis: 'horizontal' | 'vertical' = lw >= lh ? 'horizontal' : 'vertical';
-
-    // Candidate ranking: (a) length >= labelExtent + 2, (b) orientation
-    // matching label long axis preferred, (c) longest tie-break.
-    const rankSegments = (pool: SegmentCandidate[]): SegmentCandidate[] => {
-      return [...pool].sort((a, b) => {
-        const aFits = a.length >= (a.orientation === 'horizontal' ? lw : lh) + 2;
-        const bFits = b.length >= (b.orientation === 'horizontal' ? lw : lh) + 2;
-        if (aFits !== bFits) {
-          return aFits ? -1 : 1;
-        }
-        const aLongAxis = a.orientation === labelLongAxis;
-        const bLongAxis = b.orientation === labelLongAxis;
-        if (aLongAxis !== bLongAxis) {
-          return aLongAxis ? -1 : 1;
-        }
-        return b.length - a.length;
-      });
-    };
-
-    // Try the middle-segment pool first (§118), then expand to include
-    // every orthogonal segment if the middle-only pool yields no
-    // lane-containing, overlap-free candidate. The "any segment" expansion
-    // is a Mermaid-specific adaptation for cross-lane edges whose only
-    // middle segment is the vertical lane-crossing leg (which by
-    // construction straddles a lane boundary and cannot host the label).
-    //
-    // Per-segment, if the midpoint (t=0.5) collides with a foreign edge
-    // or label, walk along the segment at additional parametric positions
-    // t ∈ {0.25, 0.75, 0.15, 0.85} before moving on. Helmers diss.pdf
-    // §118 requires "one of e's middle segments" but is silent on the
-    // exact anchor position along that segment, so along-segment shift is
-    // consistent with the paper (Mermaid adaptation). Paper-adjacent to
-    // Wybrow-Marriott alley-midpoint centering (src `e8804c93`), which
-    // picks the placement with widest clearance to foreign geometry.
-    const ALONG_SEGMENT_TS = [0.5, 0.25, 0.75, 0.15, 0.85];
-    const anchorAtT = (seg: SegmentCandidate, t: number): { midX: number; midY: number } => {
-      const a = pts[seg.idx];
-      const b = pts[seg.idx + 1];
-      return {
-        midX: a.x + (b.x - a.x) * t,
-        midY: a.y + (b.y - a.y) * t,
-      };
-    };
-    const tryPool = (
-      pool: SegmentCandidate[]
-    ): { laneId: string; anchor: { midX: number; midY: number } } | undefined => {
-      const rankedPool = rankSegments(pool);
-      for (const seg of rankedPool) {
-        for (const t of ALONG_SEGMENT_TS) {
-          const anchor = anchorAtT(seg, t);
-          const rect = rectFromCenterSize(anchor.midX, anchor.midY, lw, lh);
-          const laneId = findContainingLane(rect);
-          if (!laneId) {
-            continue;
-          }
-          if (overlapsPlacedLabel(labelId, rect)) {
-            continue;
-          }
-          if (!labelOverlapsAnything(labelId, edge.id, rect)) {
-            return { laneId, anchor };
-          }
-        }
-      }
-      return undefined;
-    };
-
-    const findLaneContainingFallback = (
-      pool: SegmentCandidate[]
-    ): { laneId: string; anchor: { midX: number; midY: number } } | undefined => {
-      const rankedPool = rankSegments(pool);
-      for (const seg of rankedPool) {
-        const rect = rectFromCenterSize(seg.midX, seg.midY, lw, lh);
-        const laneId = findContainingLane(rect);
-        if (laneId && !overlapsPlacedLabel(labelId, rect)) {
-          return { laneId, anchor: { midX: seg.midX, midY: seg.midY } };
-        }
-      }
-      return undefined;
-    };
-
-    const chosen =
-      tryPool(poolBase) ??
-      (poolBase.length < segments.length ? tryPool(segments) : undefined) ??
-      findLaneContainingFallback(segments);
+    const chosen = findPlacement(
+      edge,
+      labelId,
+      pts,
+      lw,
+      lh,
+      labelLongAxis,
+      poolBase,
+      segments,
+      allEdgeSegments,
+      foreignNodeRects,
+      laneGroups,
+      placedLabelRects
+    );
 
     if (chosen) {
       labelNode.x = chosen.anchor.midX;
