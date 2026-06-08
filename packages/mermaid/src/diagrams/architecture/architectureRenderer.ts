@@ -151,6 +151,11 @@ function addEdges(edges: ArchitectureEdge[], cy: cytoscape.Core) {
   });
 }
 
+/**
+ * 
+ *
+ * @returns unknown
+ */
 function getAlignments(
   db: ArchitectureDB,
   spatialMaps: ArchitectureSpatialMap[],
@@ -188,14 +193,11 @@ function getAlignments(
             const [bGroupId, bNodeIds] = arr[j];
             const alignment = groupAlignments[aGroupId]?.[bGroupId]; // Get how the two groups are intended to align (undefined if they aren't)
 
-            if (alignment === alignmentDir) {
+            if (alignment === alignmentDir || aGroupId === 'default' || bGroupId === 'default') {
               // If the intended alignment between the two groups is the same as the alignment we are parsing
+              // OR if either of the groups are in the default space (not in a group), use the same behavior
               prev[dir] ??= [];
               prev[dir] = [...prev[dir], ...aNodeIds, ...bNodeIds]; // add the node ids of both groups to the axis array in prev
-            } else if (aGroupId === 'default' || bGroupId === 'default') {
-              // If either of the groups are in the default space (not in a group), use the same behavior as above
-              prev[dir] ??= [];
-              prev[dir] = [...prev[dir], ...aNodeIds, ...bNodeIds];
             } else {
               // Otherwise, the nodes in the two groups are not intended to align
               const keyA = `${dir}-${cnt++}`;
