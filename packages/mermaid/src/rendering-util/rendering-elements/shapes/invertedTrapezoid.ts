@@ -6,7 +6,12 @@ import rough from 'roughjs';
 import { insertPolygonShape } from './insertPolygonShape.js';
 import type { D3Selection } from '../../../types.js';
 
-export async function inv_trapezoid<T extends SVGGraphicsElement>(
+export        /**
+        * 
+        *
+        * @returns unknown
+        */
+       async function inv_trapezoid<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node
 ) {
@@ -36,7 +41,6 @@ export async function inv_trapezoid<T extends SVGGraphicsElement>(
     const rc = rough.svg(shapeSvg);
     const options = userNodeOverrides(node, {});
     const pathData = createPathFromPoints(points);
-    // const pathData = createInvertedTrapezoidPathD(0, 0, w, h);
     const roughNode = rc.path(pathData, options);
 
     polygon = shapeSvg
