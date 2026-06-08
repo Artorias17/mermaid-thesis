@@ -53,8 +53,13 @@ const pointTransformer = (data: Point | [number, number]) => {
   return data;
 };
 
-export const getLineFunctionsWithOffset = (
-  edge: Pick<EdgeData, 'arrowTypeStart' | 'arrowTypeEnd'>
+export        /**
+        * Returns an object with x and y coordinate transformer functions that adjust edge endpoints based on arrow marker offsets to prevent clipping.
+        *
+        * @param edge Specifies the arrow types for the start and end of the edge
+        * @returns Object containing x and y coordinate transformation functions
+        */
+       const getLineFunctionsWithOffset = (  edge: Pick<EdgeData, 'arrowTypeStart' | 'arrowTypeEnd'>
 ) => {
   return {
     x: function (
@@ -65,7 +70,7 @@ export const getLineFunctionsWithOffset = (
     ) {
       let offset = 0;
       const DIRECTION =
-        pointTransformer(data[0]).x < pointTransformer(data[data.length - 1]).x ? 'left' : 'right';
+        pointTransformer(data[0]).x < pointTransformer(data.at(-1)!).x ? 'left' : 'right';
       if (i === 0 && Object.hasOwn(markerOffsets, edge.arrowTypeStart)) {
         const { angle, deltaX } = calculateDeltaAndAngle(data[0], data[1]);
         offset =
@@ -74,8 +79,8 @@ export const getLineFunctionsWithOffset = (
           (deltaX >= 0 ? 1 : -1);
       } else if (i === data.length - 1 && Object.hasOwn(markerOffsets, edge.arrowTypeEnd)) {
         const { angle, deltaX } = calculateDeltaAndAngle(
-          data[data.length - 1],
-          data[data.length - 2]
+          data.at(-1)!,
+          data.at(-2)!
         );
         offset =
           markerOffsets[edge.arrowTypeEnd as keyof typeof markerOffsets] *
@@ -84,10 +89,10 @@ export const getLineFunctionsWithOffset = (
       }
 
       const differenceToEnd = Math.abs(
-        pointTransformer(d).x - pointTransformer(data[data.length - 1]).x
+        pointTransformer(d).x - pointTransformer(data.at(-1)!).x
       );
       const differenceInYEnd = Math.abs(
-        pointTransformer(d).y - pointTransformer(data[data.length - 1]).y
+        pointTransformer(d).y - pointTransformer(data.at(-1)!).y
       );
       const differenceToStart = Math.abs(pointTransformer(d).x - pointTransformer(data[0]).x);
       const differenceInYStart = Math.abs(pointTransformer(d).y - pointTransformer(data[0]).y);
@@ -127,7 +132,7 @@ export const getLineFunctionsWithOffset = (
     ) {
       let offset = 0;
       const DIRECTION =
-        pointTransformer(data[0]).y < pointTransformer(data[data.length - 1]).y ? 'down' : 'up';
+        pointTransformer(data[0]).y < pointTransformer(data.at(-1)!).y ? 'down' : 'up';
       if (i === 0 && Object.hasOwn(markerOffsets, edge.arrowTypeStart)) {
         const { angle, deltaY } = calculateDeltaAndAngle(data[0], data[1]);
         offset =
@@ -136,8 +141,8 @@ export const getLineFunctionsWithOffset = (
           (deltaY >= 0 ? 1 : -1);
       } else if (i === data.length - 1 && Object.hasOwn(markerOffsets, edge.arrowTypeEnd)) {
         const { angle, deltaY } = calculateDeltaAndAngle(
-          data[data.length - 1],
-          data[data.length - 2]
+          data.at(-1)!,
+          data.at(-2)!
         );
         offset =
           markerOffsets[edge.arrowTypeEnd as keyof typeof markerOffsets] *
@@ -146,10 +151,10 @@ export const getLineFunctionsWithOffset = (
       }
 
       const differenceToEnd = Math.abs(
-        pointTransformer(d).y - pointTransformer(data[data.length - 1]).y
+        pointTransformer(d).y - pointTransformer(data.at(-1)!).y
       );
       const differenceInXEnd = Math.abs(
-        pointTransformer(d).x - pointTransformer(data[data.length - 1]).x
+        pointTransformer(d).x - pointTransformer(data.at(-1)!).x
       );
       const differenceToStart = Math.abs(pointTransformer(d).y - pointTransformer(data[0]).y);
       const differenceInXStart = Math.abs(pointTransformer(d).x - pointTransformer(data[0]).x);
