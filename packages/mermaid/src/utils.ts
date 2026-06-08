@@ -930,8 +930,12 @@ export const isString = (value: unknown): value is string => {
   return typeof value === 'string';
 };
 
-export const getEdgeId = (
-  from: string,
+export        /**
+        * 
+        *
+        * @returns unknown
+        */
+       const getEdgeId = (from: string,
   to: string,
   {
     counter = 0,
@@ -947,7 +951,9 @@ export const getEdgeId = (
   if (id) {
     return id;
   }
-  return `${prefix ? `${prefix}_` : ''}${from}_${to}_${counter}${suffix ? `_${suffix}` : ''}`;
+  const prefixPart = prefix ? prefix + '_' : '';
+  const suffixPart = suffix ? '_' + suffix : '';
+  return prefixPart + from + '_' + to + '_' + counter + suffixPart;
 };
 
 /**
