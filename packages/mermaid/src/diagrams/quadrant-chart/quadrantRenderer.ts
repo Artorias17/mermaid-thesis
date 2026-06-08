@@ -14,19 +14,30 @@ import type {
   TextVerticalPos,
 } from './quadrantBuilder.js';
 
-export const draw = (txt: string, id: string, _version: string, diagObj: Diagram) => {
-  function getDominantBaseLine(horizontalPos: TextHorizontalPos) {
+export const draw = function getDominantBaseLine(horizontalPos: TextHorizontalPos) {
     return horizontalPos === 'top' ? 'hanging' : 'middle';
   }
 
-  function getTextAnchor(verticalPos: TextVerticalPos) {
+/**
+ * 
+ *
+ * @returns unknown
+ */
+function getTextAnchor(verticalPos: TextVerticalPos) {
     return verticalPos === 'left' ? 'start' : 'middle';
   }
 
-  function getTransformation(data: { x: number; y: number; rotation: number }) {
+/**
+ * Generates a CSS transformation string based on the provided translation coordinates and rotation angle.
+ *
+ * @param data 
+ * @returns A string representing the CSS transform value, formatted as 'translate(x, y) rotate(rotation)'.
+ */
+function getTransformation(data: { x: number; y: number; rotation: number }) {
     return `translate(${data.x}, ${data.y}) rotate(${data.rotation || 0})`;
   }
 
+(txt: string, id: string, _version: string, diagObj: Diagram) => {
   const conf = getConfig();
 
   log.debug('Rendering quadrant chart\n' + txt);
