@@ -19,10 +19,16 @@ export async function roundedRect<T extends SVGGraphicsElement>(
   return drawRect(parent, node, options);
 }
 
-export async function labelRect<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
+export        /**
+        * Asynchronously generates an SVG label structure for a graph node by inserting a minimal rectangle and positioning a text label. It updates the node's bounds and defines intersection logic for hit testing.
+        *
+        * @param parent The parent D3 selection element to append the label structure to
+        * @param node The data node object representing the element to be labeled
+        * @returns D3Selection<SVGElement>
+        */
+       async function labelRect<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
   const { shapeSvg, bbox, label } = await labelHelper(parent, node, 'label');
 
-  // log.trace('Classes = ', node.class);
   // add the rect
   const rect = shapeSvg.insert('rect', ':first-child');
 
@@ -36,20 +42,7 @@ export async function labelRect<T extends SVGGraphicsElement>(parent: D3Selectio
     `translate(${-(bbox.width / 2) - (bbox.x - (bbox.left ?? 0))}, ${-(bbox.height / 2) - (bbox.y - (bbox.top ?? 0))})`
   );
 
-  // if (node.props) {
-  //   const propKeys = new Set(Object.keys(node.props));
-  //   if (node.props.borders) {
-  //     applyNodePropertyBorders(rect, node.borders, totalWidth, totalHeight);
-  //     propKeys.delete('borders');
-  //   }
-  //   propKeys.forEach((propKey) => {
-  //     log.warn(`Unknown node property ${propKey}`);
-  //   });
-  // }
-
   updateNodeBounds(node, rect);
-  // node.width = 1;
-  // node.height = 1;
 
   node.intersect = function (point) {
     return intersect.rect(node, point);
