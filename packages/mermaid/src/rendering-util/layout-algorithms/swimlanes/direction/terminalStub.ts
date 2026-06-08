@@ -41,7 +41,314 @@ import type { Point } from './geometry.js';
  *   - Only applied to the dst end; applying symmetrically on src
  *     would need identical safety accounting and is out of scope here.
  */
-export function collapseShortTerminalStub(edges: any[], nodeByIdMap: Map<string, any>): void {
+export        /**
+        * Determines if an edge is eligible for stub collapse by verifying point count, segment lengths, orthogonality of the final segments, and destination node validity.
+        *
+        * @param edge 
+        * @param nodeByIdMap 
+        * @param realNodeRects 
+        * @param labelRects 
+        * @param MIN_STUB 
+        * @param EPS_LOCAL 
+        * @param BUFFER 
+        * @returns True if the edge satisfies all geometric and structural constraints for stub collapse; false otherwise.
+        */
+       function validateEdgeForStubCollapse(
+  edge: any,
+  nodeByIdMap: Map<string, any>,
+  realNodeRects: any[],
+  labelRects: any[],
+  MIN_STUB: number,
+  EPS_LOCAL: number,
+  BUFFER: number
+): boolean {
+  if ((edge as { isLayoutOnly?: boolean }).isLayoutOnly) {
+    return false;
+  }
+  const rawPts = (edge as { points?: PointLite[] }).points;
+  if (!rawPts || rawPts.length < 4) {
+    return false;
+  }
+  const pts = dedupeConsecutivePoints(rawPts, EPS_LOCAL);
+  if (pts.length < 4) {
+    return false;
+  }
+  const nLast = pts.length - 1;
+  const endPt = pts[nLast];
+  const penultPt = pts[nLast - 1];
+  const prevPt = pts[nLast - 2];
+  const lastDx = endPt.x - penultPt.x;
+  const lastDy = endPt.y - penultPt.y;
+  const lastLen = Math.hypot(lastDx, lastDy);
+  if (lastLen >= MIN_STUB || lastLen < EPS_LOCAL) {
+    return false;
+  }
+  const penultDx = penultPt.x - prevPt.x;
+  const penultDy = penultPt.y - prevPt.y;
+  const penultLen = Math.hypot(penultDx, penultDy);
+  if (penultLen < EPS_LOCAL) {
+    return false;
+  }
+  const lastIsHoriz = isHorizontalSegment(penultPt, endPt, EPS_LOCAL);
+  const lastIsVert = isVerticalSegment(penultPt, endPt, EPS_LOCAL);
+  const penultIsHoriz = isHorizontalSegment(prevPt, penultPt, EPS_LOCAL);
+  const penultIsVert = isVerticalSegment(prevPt, penultPt, EPS_LOCAL);
+  if (!((lastIsHoriz && penultIsVert) || (lastIsVert && penultIsHoriz))) {
+    return false;
+  }
+  const dstId = (edge as { end?: string }).end;
+  const dst = dstId ? nodeByIdMap.get(dstId) : undefined;
+  if (!dst) {
+    return false;
+  }
+  const dstRect = rectOfNodeBounds(dst);
+  if (!dstRect) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Calculates stub collapse data for an edge by analyzing its path points and destination node bounds. It deduplicates points, determines the approach direction (vertical or horizontal), and computes adjusted connection points to align with the destination node's edges.
+ *
+ * @param edge 
+ * @param nodeByIdMap 
+ * @param realNodeRects 
+ * @param labelRects 
+ * @param MIN_STUB 
+ * @param EPS_LOCAL 
+ * @param BUFFER 
+ * @returns An object containing deduplicated points (pts), source/destination IDs (srcId, dstId), destination node rectangle (dstRect), and calculated new previous (newPrev) and end (newEnd) points.
+ */
+function calculateStubCollapseData(
+  edge: any,
+  nodeByIdMap: Map<string, any>,
+  realNodeRects: any[],
+  labelRects: any[],
+  MIN_STUB: number,
+  EPS_LOCAL: number,
+  BUFFER: number
+): { pts: PointLite[]; dstId?: string; srcId?: string; dstRect: any; newPrev?: { x: number; y: number }; newEnd?: { x: number; y: number } } {
+  const rawPts = (edge as { points?: PointLite[] }).points;
+  const pts = dedupeConsecutivePoints(rawPts, EPS_LOCAL);
+  const nLast = pts.length - 1;
+  const endPt = pts[nLast];
+  const penultPt = pts[nLast - 1];
+  const prevPt = pts[nLast - 2];
+  const penultDx = penultPt.x - prevPt.x;
+  const penultDy = penultPt.y - prevPt.y;
+  const penultIsVert = isVerticalSegment(prevPt, penultPt, EPS_LOCAL);
+  const dstId = (edge as { end?: string }).end;
+  const srcId = (edge as { start?: string }).start;
+  const dst = dstId ? nodeByIdMap.get(dstId) : undefined;
+  const dstCx = (dst as { x?: number }).x ?? 0;
+  const dstCy = (dst as { y?: number }).y ?? 0;
+  const dstRect = rectOfNodeBounds(dst);
+  let newPrev: { x: number; y: number } | undefined;
+  let newEnd: { x: number; y: number } | undefined;
+  if (penultIsVert) {
+    const approachFromBelow = penultDy < 0;
+    newPrev = { x: dstCx, y: prevPt.y };
+    newEnd = { x: dstCx, y: approachFromBelow ? dstRect.bottom : dstRect.top };
+  } else {
+    const approachFromLeft = penultDx > 0;
+    newPrev = { x: prevPt.x, y: dstCy };
+    newEnd = { x: approachFromLeft ? dstRect.right : dstRect.left, y: dstCy };
+  }
+  return { pts, dstId, srcId, dstRect, newPrev, newEnd };
+}
+
+/**
+ * Validates a new path segment against nodes, labels, and existing edges to ensure no collisions or intersections occur during routing.
+ *
+ * @param pts 
+ * @param newPrev 
+ * @param newEnd 
+ * @param edge 
+ * @param edges 
+ * @param nodeByIdMap 
+ * @param realNodeRects 
+ * @param labelRects 
+ * @param srcId 
+ * @param dstId 
+ * @param EPS_LOCAL 
+ * @param BUFFER 
+ * @returns boolean indicating whether the segment is valid (true) or if a collision was detected (false)
+ */
+function checkAllCollisions(
+  pts: PointLite[],
+  newPrev: { x: number; y: number },
+  newEnd: { x: number; y: number },
+  edge: any,
+  edges: any[],
+  nodeByIdMap: Map<string, any>,
+  realNodeRects: any[],
+  labelRects: any[],
+  srcId?: string,
+  dstId?: string,
+  EPS_LOCAL: number,
+  BUFFER: number
+): boolean {
+  if (segmentHitsAnyRect(newPrev, newEnd, realNodeRects, dstId ? [dstId] : [], -BUFFER)) {
+    return false;
+  }
+  if (segmentHitsAnyRect(newPrev, newEnd, labelRects, [], -BUFFER)) {
+    return false;
+  }
+  if (srcId) {
+    const src = nodeByIdMap.get(srcId);
+    const srcRect = src ? rectOfNodeBounds(src) : undefined;
+    if (srcRect && pointInsideRect(newPrev, srcRect, BUFFER)) {
+      return false;
+    }
+  }
+  const nLast = pts.length - 1;
+  const ownSegmentKey = (a: PointLite, b: PointLite) =>
+    `${a.x.toFixed(3)},${a.y.toFixed(3)}|${b.x.toFixed(3)},${b.y.toFixed(3)}`;
+  const selfSegments = new Set<string>();
+  for (let i = 0; i < pts.length - 1; i++) {
+    selfSegments.add(ownSegmentKey(pts[i], pts[i + 1]));
+  }
+  if (checkSegmentCrossesOtherEdge(newPrev, newEnd, edge, edges, selfSegments, ownSegmentKey, EPS_LOCAL)) {
+    return false;
+  }
+  if (nLast - 3 >= 0) {
+    const beforePrev = pts[nLast - 3];
+    const endpointIds = [srcId, dstId].filter((id): id is string => Boolean(id));
+    if (segmentHitsAnyRect(beforePrev, newPrev, realNodeRects, endpointIds, -BUFFER)) {
+      return false;
+    }
+    if (checkSegmentCrossesOtherEdge(beforePrev, newPrev, edge, edges, selfSegments, ownSegmentKey, EPS_LOCAL)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Checks if the line segment defined by from and to intersects with any segment of other edges in the provided list, excluding the current edge, layout-only edges, and self-referential segments.
+ *
+ * @param from 
+ * @param to 
+ * @param edge 
+ * @param edges 
+ * @param selfSegments 
+ * @param ownSegmentKey 
+ * @param EPS_LOCAL 
+ * @returns True if the segment crosses another valid edge segment; false otherwise.
+ */
+function checkSegmentCrossesOtherEdge(
+  from: PointLite,
+  to: PointLite,
+  edge: any,
+  edges: any[],
+  selfSegments: Set<string>,
+  ownSegmentKey: (a: PointLite, b: PointLite) => string,
+  EPS_LOCAL: number
+): boolean {
+  for (const other of edges) {
+    if (other === edge) {
+      continue;
+    }
+    if ((other as { isLayoutOnly?: boolean }).isLayoutOnly) {
+      continue;
+    }
+    const oPts = (other as { points?: PointLite[] }).points;
+    if (!oPts || oPts.length < 2) {
+      continue;
+    }
+    for (let i = 0; i < oPts.length - 1; i++) {
+      const a = oPts[i];
+      const b = oPts[i + 1];
+      if (selfSegments.has(ownSegmentKey(a, b))) {
+        continue;
+      }
+      if (segmentsCross(from, to, a, b, EPS_LOCAL)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Updates the points array of an edge object by replacing the last two points with new coordinates.
+ *
+ * @param edge 
+ * @param pts 
+ * @param newPrev 
+ * @param newEnd 
+ */
+function updateEdgePoints(
+  edge: any,
+  pts: PointLite[],
+  newPrev: { x: number; y: number },
+  newEnd: { x: number; y: number }
+): void {
+  const nLast = pts.length - 1;
+  const head = pts.slice(0, nLast - 2);
+  const newPts = [...head, newPrev, newEnd];
+  (edge as { points: PointLite[] }).points = newPts;
+}
+
+/**
+ * 
+ *
+ * @returns unknown
+ */
+function repositionLabel(
+  edge: any,
+  nodeByIdMap: Map<string, any>,
+  newPrev: { x: number; y: number },
+  newEnd: { x: number; y: number },
+  EPS_LOCAL: number
+): void {
+  const labelId = (edge as { labelNodeId?: string }).labelNodeId;
+  if (!labelId) {
+    return;
+  }
+  const labelNode = nodeByIdMap.get(labelId);
+  if (!labelNode) {
+    return;
+  }
+  const lw = (labelNode as { width?: number }).width ?? 0;
+  const lh = (labelNode as { height?: number }).height ?? 0;
+  if (lw <= 0 || lh <= 0) {
+    return;
+  }
+  const newPts = (edge as { points: PointLite[] }).points;
+  let bestMidX: number | undefined;
+  let bestMidY: number | undefined;
+  let bestLen = -1;
+  for (let i = 0; i < newPts.length - 1; i++) {
+    const a = newPts[i];
+    const b = newPts[i + 1];
+    const segLen = Math.hypot(b.x - a.x, b.y - a.y);
+    const isHoriz = sameY(a, b, EPS_LOCAL);
+    const isVert = sameX(a, b, EPS_LOCAL);
+    const fits = (isHoriz && segLen >= lw + 2) || (isVert && segLen >= lh + 2);
+    if (!fits) {
+      continue;
+    }
+    if (segLen > bestLen) {
+      bestLen = segLen;
+      bestMidX = (a.x + b.x) / 2;
+      bestMidY = (a.y + b.y) / 2;
+    }
+  }
+  if (bestMidX !== undefined && bestMidY !== undefined) {
+    (labelNode as { x: number }).x = bestMidX;
+    (labelNode as { y: number }).y = bestMidY;
+  }
+}
+
+/**
+ * Iterates through edges to collapse short, perpendicular terminal stubs by extending the preceding segment to the destination node boundary, validating against collisions and updating label positions.
+ *
+ * @param edges Array of edge objects containing path points and metadata to be processed.
+ * @param nodeByIdMap Map of node identifiers to node objects for geometry and bounds lookup.
+ */
+function collapseShortTerminalStub(edges: any[], nodeByIdMap: Map<string, any>): void {
   const MIN_STUB = 10;
   const EPS_LOCAL = 1e-3;
   const BUFFER = 2;
@@ -53,207 +360,23 @@ export function collapseShortTerminalStub(edges: any[], nodeByIdMap: Map<string,
   );
 
   for (const edge of edges) {
-    if ((edge as { isLayoutOnly?: boolean }).isLayoutOnly) {
-      continue;
-    }
-    const rawPts = (edge as { points?: PointLite[] }).points;
-    if (!rawPts || rawPts.length < 4) {
+    if (!validateEdgeForStubCollapse(edge, nodeByIdMap, realNodeRects, labelRects, MIN_STUB, EPS_LOCAL, BUFFER)) {
       continue;
     }
 
-    // Dedupe consecutive equal points so we measure the real last segment.
-    const pts = dedupeConsecutivePoints(rawPts, EPS_LOCAL);
-    if (pts.length < 4) {
+    const { pts, dstId, srcId, dstRect, newPrev, newEnd } = calculateStubCollapseData(
+      edge, nodeByIdMap, realNodeRects, labelRects, MIN_STUB, EPS_LOCAL, BUFFER
+    );
+
+    if (!newPrev || !newEnd) {
       continue;
     }
 
-    const nLast = pts.length - 1;
-    const endPt = pts[nLast];
-    const penultPt = pts[nLast - 1];
-    const prevPt = pts[nLast - 2];
-
-    // Last segment (penult → end): must be short.
-    const lastDx = endPt.x - penultPt.x;
-    const lastDy = endPt.y - penultPt.y;
-    const lastLen = Math.hypot(lastDx, lastDy);
-    if (lastLen >= MIN_STUB || lastLen < EPS_LOCAL) {
+    if (!checkAllCollisions(pts, newPrev, newEnd, edge, edges, nodeByIdMap, realNodeRects, labelRects, srcId, dstId, EPS_LOCAL, BUFFER)) {
       continue;
     }
 
-    // Penult segment (prev → penult): must be non-degenerate and
-    // perpendicular to last.
-    const penultDx = penultPt.x - prevPt.x;
-    const penultDy = penultPt.y - prevPt.y;
-    const penultLen = Math.hypot(penultDx, penultDy);
-    if (penultLen < EPS_LOCAL) {
-      continue;
-    }
-
-    const lastIsHoriz = isHorizontalSegment(penultPt, endPt, EPS_LOCAL);
-    const lastIsVert = isVerticalSegment(penultPt, endPt, EPS_LOCAL);
-    const penultIsHoriz = isHorizontalSegment(prevPt, penultPt, EPS_LOCAL);
-    const penultIsVert = isVerticalSegment(prevPt, penultPt, EPS_LOCAL);
-    if (!((lastIsHoriz && penultIsVert) || (lastIsVert && penultIsHoriz))) {
-      continue;
-    }
-
-    const dstId = (edge as { end?: string }).end;
-    const srcId = (edge as { start?: string }).start;
-    const dst = dstId ? nodeByIdMap.get(dstId) : undefined;
-    if (!dst) {
-      continue;
-    }
-    const dstCx = (dst as { x?: number }).x ?? 0;
-    const dstCy = (dst as { y?: number }).y ?? 0;
-    const dstRect = rectOfNodeBounds(dst);
-    if (!dstRect) {
-      continue;
-    }
-
-    // Compute the new prev' and end'. The axis of approach is the
-    // penult segment's axis; the new face is on the perpendicular to
-    // the approach, opposite to the approach direction.
-    let newPrev: { x: number; y: number };
-    let newEnd: { x: number; y: number };
-    if (penultIsVert) {
-      // Vertical approach: penult goes up (penultDy<0) or down (penultDy>0).
-      const approachFromBelow = penultDy < 0;
-      newPrev = { x: dstCx, y: prevPt.y };
-      newEnd = { x: dstCx, y: approachFromBelow ? dstRect.bottom : dstRect.top };
-    } else {
-      // Horizontal approach: penult goes right (penultDx>0) or left.
-      const approachFromLeft = penultDx > 0;
-      newPrev = { x: prevPt.x, y: dstCy };
-      newEnd = { x: approachFromLeft ? dstRect.right : dstRect.left, y: dstCy };
-    }
-
-    // Reject if the new prev'→end' vertical/horizontal segment would cross
-    // any real-node rect (other than dst itself).
-    if (segmentHitsAnyRect(newPrev, newEnd, realNodeRects, dstId ? [dstId] : [], -BUFFER)) {
-      continue;
-    }
-
-    // Reject if the new approach segment would run through any label rect.
-    if (segmentHitsAnyRect(newPrev, newEnd, labelRects, [], -BUFFER)) {
-      continue;
-    }
-
-    // Reject if new prev' lies inside the src node's rect (pathological).
-    if (srcId) {
-      const src = nodeByIdMap.get(srcId);
-      const srcRect = src ? rectOfNodeBounds(src) : undefined;
-      if (srcRect && pointInsideRect(newPrev, srcRect, BUFFER)) {
-        continue;
-      }
-    }
-
-    // Also reject if the new prev'→end' segment crosses any other edge's
-    // existing segment (excluding our own segments we're about to replace).
-    const ownSegmentKey = (a: PointLite, b: PointLite) =>
-      `${a.x.toFixed(3)},${a.y.toFixed(3)}|${b.x.toFixed(3)},${b.y.toFixed(3)}`;
-    const selfSegments = new Set<string>();
-    for (let i = 0; i < pts.length - 1; i++) {
-      selfSegments.add(ownSegmentKey(pts[i], pts[i + 1]));
-    }
-
-    const segmentCrossesOtherEdge = (from: PointLite, to: PointLite): boolean => {
-      for (const other of edges) {
-        if (other === edge) {
-          continue;
-        }
-        if ((other as { isLayoutOnly?: boolean }).isLayoutOnly) {
-          continue;
-        }
-        const oPts = (other as { points?: PointLite[] }).points;
-        if (!oPts || oPts.length < 2) {
-          continue;
-        }
-        for (let i = 0; i < oPts.length - 1; i++) {
-          const a = oPts[i];
-          const b = oPts[i + 1];
-          if (selfSegments.has(ownSegmentKey(a, b))) {
-            continue;
-          }
-          if (segmentsCross(from, to, a, b, EPS_LOCAL)) {
-            return true;
-          }
-        }
-      }
-      return false;
-    };
-
-    if (segmentCrossesOtherEdge(newPrev, newEnd)) {
-      continue;
-    }
-
-    // Also: if the new prev' segment (from prev-before-prev to newPrev) is
-    // degenerate or crosses anything, reject. The segment before the
-    // original prev (pts[nLast-3] → prev) becomes (pts[nLast-3] → newPrev)
-    // when we shift prev's axis.
-    if (nLast - 3 >= 0) {
-      const beforePrev = pts[nLast - 3];
-      // The pre-existing segment was beforePrev → prev on the axis perpendicular
-      // to penult. Shifting prev to newPrev preserves that axis alignment
-      // (only the axis we're shifting changes). Re-check for obstacles on
-      // the NEW extended segment.
-      const endpointIds = [srcId, dstId].filter((id): id is string => Boolean(id));
-      if (segmentHitsAnyRect(beforePrev, newPrev, realNodeRects, endpointIds, -BUFFER)) {
-        continue;
-      }
-      if (segmentCrossesOtherEdge(beforePrev, newPrev)) {
-        continue;
-      }
-    }
-
-    // Build rewritten polyline: pts[0..nLast-3] + newPrev + newEnd.
-    // This drops the original prev, penult, and end; replaces with newPrev
-    // and newEnd (one fewer bend).
-    const head = pts.slice(0, nLast - 2);
-    const newPts = [...head, newPrev, newEnd];
-    (edge as { points: PointLite[] }).points = newPts;
-
-    // Re-anchor the edge's label (if any) onto the new polyline. The
-    // original anchorLabelsToPolyline pass ran earlier in the pipeline
-    // and placed the label against the old geometry; validateLayout
-    // requires the polyline to pass through its label node. Place the
-    // label at the midpoint of the longest segment of the new polyline
-    // whose orientation matches the label's aspect.
-    const labelId = (edge as { labelNodeId?: string }).labelNodeId;
-    if (labelId) {
-      const labelNode = nodeByIdMap.get(labelId);
-      if (labelNode) {
-        const lw = (labelNode as { width?: number }).width ?? 0;
-        const lh = (labelNode as { height?: number }).height ?? 0;
-        if (lw > 0 && lh > 0) {
-          // Find longest segment — use its midpoint. Prefer axis-aligned
-          // segments whose length >= the label's corresponding dim so
-          // the label fits inside the segment's bounding run.
-          let bestMidX: number | undefined;
-          let bestMidY: number | undefined;
-          let bestLen = -1;
-          for (let i = 0; i < newPts.length - 1; i++) {
-            const a = newPts[i];
-            const b = newPts[i + 1];
-            const segLen = Math.hypot(b.x - a.x, b.y - a.y);
-            const isHoriz = sameY(a, b, EPS_LOCAL);
-            const isVert = sameX(a, b, EPS_LOCAL);
-            // Require axis-aligned and long enough to hold the label.
-            const fits = (isHoriz && segLen >= lw + 2) || (isVert && segLen >= lh + 2);
-            if (!fits) {
-              continue;
-            }
-            if (segLen > bestLen) {
-              bestLen = segLen;
-              bestMidX = (a.x + b.x) / 2;
-              bestMidY = (a.y + b.y) / 2;
-            }
-          }
-          if (bestMidX !== undefined && bestMidY !== undefined) {
-            (labelNode as { x: number }).x = bestMidX;
-            (labelNode as { y: number }).y = bestMidY;
-          }
-        }
-      }
-    }
+    updateEdgePoints(edge, pts, newPrev, newEnd);
+    repositionLabel(edge, nodeByIdMap, newPrev, newEnd, EPS_LOCAL);
   }
 }
