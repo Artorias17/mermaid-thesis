@@ -371,7 +371,15 @@ const outsideNode = (node, point) => {
   return dx >= w || dy >= h;
 };
 
-export const intersection = (node, outsidePoint, insidePoint) => {
+export        /**
+        * Calculates the intersection point on the boundary of a rectangular node for a line segment connecting an inside point to an outside point.
+        *
+        * @param node Defines the rectangular boundary with x, y, width, and height properties
+        * @param outsidePoint Coordinates of a point located outside the node rectangle
+        * @param insidePoint Coordinates of a point located inside the node rectangle
+        * @returns An object containing x and y coordinates of the calculated intersection point
+        */
+       const intersection = (node, outsidePoint, insidePoint) => {
   log.debug(`intersection calc abc89:
   outsidePoint: ${JSON.stringify(outsidePoint)}
   insidePoint : ${JSON.stringify(insidePoint)}
@@ -381,7 +389,6 @@ export const intersection = (node, outsidePoint, insidePoint) => {
 
   const dx = Math.abs(x - insidePoint.x);
   const w = node.width / 2;
-  let r = insidePoint.x < outsidePoint.x ? w - dx : w + dx;
   const h = node.height / 2;
 
   const Q = Math.abs(outsidePoint.y - insidePoint.y);
@@ -390,7 +397,7 @@ export const intersection = (node, outsidePoint, insidePoint) => {
   if (Math.abs(y - outsidePoint.y) * w > Math.abs(x - outsidePoint.x) * h) {
     // Intersection is top or bottom of rect.
     let q = insidePoint.y < outsidePoint.y ? outsidePoint.y - h - y : y - h - outsidePoint.y;
-    r = (R * q) / Q;
+    let r = (R * q) / Q;
     const res = {
       x: insidePoint.x < outsidePoint.x ? insidePoint.x + r : insidePoint.x - R + r,
       y: insidePoint.y < outsidePoint.y ? insidePoint.y + Q - q : insidePoint.y - Q + q,
@@ -412,6 +419,7 @@ export const intersection = (node, outsidePoint, insidePoint) => {
     return res;
   } else {
     // Intersection on sides of rect
+    let r;
     if (insidePoint.x < outsidePoint.x) {
       r = outsidePoint.x - w - x;
     } else {
