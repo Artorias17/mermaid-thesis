@@ -8,7 +8,46 @@ import type { D3Selection } from '../../../types.js';
 import { handleUndefinedAttr } from '../../../utils.js';
 import type { Bounds, Point } from '../../../types.js';
 
-export async function drawRect<T extends SVGGraphicsElement>(
+export        /**
+        * Creates a rough.js rectangle or rounded rectangle SVG element based on the provided dimensions and corner radii.
+        *
+        * @param shapeSvg 
+        * @param node 
+        * @param x 
+        * @param y 
+        * @param totalWidth 
+        * @param totalHeight 
+        * @param rx 
+        * @param ry 
+        * @returns The generated rough.js shape element (SVG element).
+        */
+       function createRoughRect(
+  shapeSvg: any,
+  node: Node,
+  x: number,
+  y: number,
+  totalWidth: number,
+  totalHeight: number,
+  rx: number,
+  ry: number
+): any {
+  const rc = rough.svg(shapeSvg);
+  const options = userNodeOverrides(node, {});
+
+  return rx || ry
+    ? rc.path(createRoundedRectPathD(x, y, totalWidth, totalHeight, rx || 0), options)
+    : rc.rectangle(x, y, totalWidth, totalHeight, options);
+}
+
+/**
+ * This async function renders a rectangular SVG element for a given node, supporting both standard and hand-drawn styles based on configuration. It calculates dimensions, applies styles, and sets up intersection logic before returning the SVG group.
+ *
+ * @param parent The parent D3 selection where the shape will be appended
+ * @param node The data object containing node properties like dimensions, styles, and look
+ * @param options Configuration object for padding and corner radius overrides
+ * @returns D3Selection<SVGGraphicsElement>
+ */
+async function drawRect<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node,
   options: RectOptions
@@ -36,14 +75,7 @@ export async function drawRect<T extends SVGGraphicsElement>(
   }
 
   if (node.look === 'handDrawn') {
-    // @ts-ignore TODO: Fix rough typings
-    const rc = rough.svg(shapeSvg);
-    const options = userNodeOverrides(node, {});
-
-    const roughNode =
-      rx || ry
-        ? rc.path(createRoundedRectPathD(x, y, totalWidth, totalHeight, rx || 0), options)
-        : rc.rectangle(x, y, totalWidth, totalHeight, options);
+    const roughNode = createRoughRect(shapeSvg, node, x, y, totalWidth, totalHeight, rx, ry);
 
     rect = shapeSvg.insert(() => roughNode, ':first-child');
     rect.attr('class', 'basic label-container').attr('style', handleUndefinedAttr(cssStyles));
