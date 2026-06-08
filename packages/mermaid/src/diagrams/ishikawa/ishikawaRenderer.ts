@@ -342,16 +342,62 @@ const drawArrowMarker = (
   g.append(() => roughNode);
 };
 
-const drawBranch = (
-  svg: SVGGroup,
-  node: IshikawaNode,
-  startX: number,
-  startY: number,
-  direction: 1 | -1,
-  length: number,
-  fontSize: number,
-  roughContext?: RoughContext
-): void => {
+const drawBranch = (svg: SVGGroup, startX: number, startY: number, endX: number, endY: number, text: string, direction: 1 | -1, fontSize: number, roughContext?: RoughContext): void => {
+  drawLine(svg, startX, startY, endX, endY, 'ishikawa-branch', roughContext);
+  if (roughContext) {
+    drawArrowMarker(svg, startX, startY, startX - endX, startY - endY, roughContext);
+  }
+  drawCauseLabel(svg, text, endX, endY, direction, fontSize, roughContext);
+}
+
+(entryCount: number, startY: number, dy: number): number[] => {
+  const ys = new Array<number>(entryCount);
+  for (let slot = 0; slot < entryCount; slot++) {
+    ys[slot] = startY + dy * ((slot + 1) / (entryCount + 1));
+  }
+  return ys;
+}
+
+(x0: number, y0: number, x1: number, y1: number, childCount: number): BoneInfo => ({
+  x0,
+  y0,
+  x1,
+  y1,
+  childCount,
+  childrenDrawn: 0,
+})
+
+(grp: SVGGroup, par: BoneInfo, y: number, childCount: number, text: string, fontSize: number, roughContext?: RoughContext): { bx0: number; by0: number; bx1: number } => {
+  const dyP = par.y1 - par.y0;
+  const bx0 = lerp(par.x0, par.x1, dyP ? (y - par.y0) / dyP : 0.5);
+  const by0 = y;
+  const bx1 = bx0 - (childCount > 0 ? BONE_BASE + childCount * BONE_PER_CHILD : BONE_STUB);
+
+  drawLine(grp, bx0, y, bx1, y, 'ishikawa-sub-branch', roughContext);
+  if (roughContext) {
+    drawArrowMarker(grp, bx0, y, 1, 0, roughContext);
+  }
+  drawMultilineText(grp, text, bx1, y, 'ishikawa-label align', 'end', fontSize);
+
+  return { bx0, by0, bx1 };
+}
+
+(grp: SVGGroup, par: BoneInfo, y: number, childCount: number, text: string, oddLabel: string, fontSize: number, diagonalX: number, diagonalY: number, roughContext?: RoughContext): { bx0: number; by0: number; bx1: number } => {
+  const k = par.childrenDrawn++;
+  const bx0 = lerp(par.x0, par.x1, (par.childCount - k) / (par.childCount + 1));
+  const by0 = par.y0;
+  const bx1 = bx0 + diagonalX * ((y - by0) / diagonalY);
+
+  drawLine(grp, bx0, by0, bx1, y, 'ishikawa-sub-branch', roughContext);
+  if (roughContext) {
+    drawArrowMarker(grp, bx0, by0, bx0 - bx1, by0 - y, roughContext);
+  }
+  drawMultilineText(grp, text, bx1, y, oddLabel, 'end', fontSize);
+
+  return { bx0, by0, bx1 };
+}
+
+(svg: SVGGroup, node: IshikawaNode, startX: number, startY: number, direction: 1 | -1, length: number, fontSize: number, roughContext?: RoughContext): void => {
   const children = node.children ?? [];
   const lineLen = length * (children.length ? 1 : 0.2);
   const dx = -COS_A * lineLen;
@@ -359,11 +405,7 @@ const drawBranch = (
   const endX = startX + dx;
   const endY = startY + dy;
 
-  drawLine(svg, startX, startY, endX, endY, 'ishikawa-branch', roughContext);
-  if (roughContext) {
-    drawArrowMarker(svg, startX, startY, startX - endX, startY - endY, roughContext);
-  }
-  drawCauseLabel(svg, node.text, endX, endY, direction, fontSize, roughContext);
+  drawInitialBranch(svg, startX, startY, endX, endY, node.text, direction, fontSize, roughContext);
 
   if (!children.length) {
     return;
@@ -371,20 +413,10 @@ const drawBranch = (
 
   const { entries, yOrder } = flattenTree(children, direction);
   const entryCount = entries.length;
-  const ys = new Array<number>(entryCount);
-  for (const [slot, entryIdx] of yOrder.entries()) {
-    ys[entryIdx] = startY + dy * ((slot + 1) / (entryCount + 1));
-  }
+  const ys = calculateYPositions(entryCount, startY, dy);
 
   const bones = new Map<number, BoneInfo>();
-  bones.set(-1, {
-    x0: startX,
-    y0: startY,
-    x1: endX,
-    y1: endY,
-    childCount: children.length,
-    childrenDrawn: 0,
-  });
+  bones.set(-1, createBoneInfo(startX, startY, endX, endY, children.length));
 
   const diagonalX = -COS_A;
   const diagonalY = SIN_A * direction;
@@ -395,43 +427,12 @@ const drawBranch = (
     const par = bones.get(e.parentIndex)!;
     const grp = svg.append('g').attr('class', 'ishikawa-sub-group');
 
-    let bx0 = 0;
-    let by0 = 0;
-    let bx1 = 0;
-
-    if (e.depth % 2 === 0) {
-      // Horizontal bone: attach to parent's diagonal at the target Y, extend left
-      const dyP = par.y1 - par.y0;
-      bx0 = lerp(par.x0, par.x1, dyP ? (y - par.y0) / dyP : 0.5);
-      by0 = y;
-      bx1 = bx0 - (e.childCount > 0 ? BONE_BASE + e.childCount * BONE_PER_CHILD : BONE_STUB);
-      drawLine(grp, bx0, y, bx1, y, 'ishikawa-sub-branch', roughContext);
-      if (roughContext) {
-        drawArrowMarker(grp, bx0, y, 1, 0, roughContext);
-      }
-      drawMultilineText(grp, e.text, bx1, y, 'ishikawa-label align', 'end', fontSize);
-    } else {
-      // Diagonal bone: start from evenly-spaced point on parent's horizontal, angle toward target Y
-      const k = par.childrenDrawn++;
-      bx0 = lerp(par.x0, par.x1, (par.childCount - k) / (par.childCount + 1));
-      by0 = par.y0;
-      bx1 = bx0 + diagonalX * ((y - by0) / diagonalY);
-      drawLine(grp, bx0, by0, bx1, y, 'ishikawa-sub-branch', roughContext);
-      if (roughContext) {
-        drawArrowMarker(grp, bx0, by0, bx0 - bx1, by0 - y, roughContext);
-      }
-      drawMultilineText(grp, e.text, bx1, y, oddLabel, 'end', fontSize);
-    }
+    const boneInfo = e.depth % 2 === 0
+      ? drawEvenDepthBone(grp, par, y, e.childCount, e.text, fontSize, roughContext)
+      : drawOddDepthBone(grp, par, y, e.childCount, e.text, oddLabel, fontSize, diagonalX, diagonalY, roughContext);
 
     if (e.childCount > 0) {
-      bones.set(i, {
-        x0: bx0,
-        y0: by0,
-        x1: bx1,
-        y1: y,
-        childCount: e.childCount,
-        childrenDrawn: 0,
-      });
+      bones.set(i, createBoneInfo(boneInfo.bx0, boneInfo.by0, boneInfo.bx1, y, e.childCount));
     }
   }
 };
