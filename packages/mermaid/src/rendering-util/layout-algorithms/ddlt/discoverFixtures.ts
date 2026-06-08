@@ -40,14 +40,19 @@ function manifestEntryMap(
 /**
  * Discover every `.sizes.json` under the layout-tests folder with a sibling `.mmd`.
  */
-export function discoverLayoutTestFixtures(): LayoutTestFixture[] {
+export        /**
+        * 
+        *
+        * @returns unknown
+        */
+       function discoverLayoutTestFixtures(): LayoutTestFixture[] {
   const baseDir = layoutTestsDir();
   const manifest = loadManifest(baseDir);
   const manifestById = manifestEntryMap(manifest);
 
   const sizesPaths: string[] = [];
   walkSizesFiles(baseDir, sizesPaths);
-  sizesPaths.sort();
+  sizesPaths.sort((a, b) => a.localeCompare(b));
 
   const out: LayoutTestFixture[] = [];
   const problems: string[] = [];
