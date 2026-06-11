@@ -55,12 +55,12 @@ const d3CurveTypes = {
   curveMonotoneY: curveMonotoneY,
   curveNatural: curveNatural,
   curveStep: curveStep,
-  curveStepAfter: curveStepAfter,
+curveStepAfter: curveStepAfter,
   curveStepBefore: curveStepBefore,
 } as const;
 
 const directiveWithoutOpen =
-  /\s*(?:(\w+)(?=:):|(\w+))\s*(?:(\w+)|((?:(?!}%{2}).|\r?\n)*))?\s*(?:}%{2})?/gi;
+  /(?=\S)\s*(?:(\w+)(?=:):|(\w+))\s*(?:(\w+)|((?:(?!}%{2}).|\r?\n)*))?\s*(?:}%{2})?/gi;
 /**
  * Detects the init config object from the text
  *
@@ -930,7 +930,16 @@ export const isString = (value: unknown): value is string => {
   return typeof value === 'string';
 };
 
-export const getEdgeId = (
+export        /**
+        * Generates a unique edge identifier string based on source and destination nodes with optional modifiers, or returns a provided ID if present.
+        *
+        * @param from Source node identifier
+        * @param to Destination node identifier
+        * @param options Optional configuration for counter, prefix, and suffix
+        * @param id Optional explicit ID to bypass generation
+        * @returns string
+        */
+       const getEdgeId = (
   from: string,
   to: string,
   {
@@ -947,7 +956,9 @@ export const getEdgeId = (
   if (id) {
     return id;
   }
-  return `${prefix ? `${prefix}_` : ''}${from}_${to}_${counter}${suffix ? `_${suffix}` : ''}`;
+  const prefixPart = prefix ? `${prefix}_` : '';
+  const suffixPart = suffix ? `_${suffix}` : '';
+  return `${prefixPart}${from}_${to}_${counter}${suffixPart}`;
 };
 
 /**
