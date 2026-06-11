@@ -56,15 +56,15 @@ export const drawPopup = function (elem, actor, minMenuWidth, textAttrs, forceMe
   rectElem.attr('y', rectData.height);
   rectElem.attr('fill', rectData.fill);
   rectElem.attr('stroke', rectData.stroke);
-  rectElem.attr('width', menuWidth);
+rectElem.attr('width', menuWidth);
   rectElem.attr('height', rectData.height);
   rectElem.attr('rx', rectData.rx);
   rectElem.attr('ry', rectData.ry);
   if (links != null) {
-    var linkY = 20;
+    let linkY = 20;
     for (let key in links) {
-      var linkElem = g.append('a');
-      var sanitizedLink = sanitizeUrl(links[key]);
+      let linkElem = g.append('a');
+      const sanitizedLink = sanitizeUrl(links[key]);
       linkElem.attr('xlink:href', sanitizedLink);
       linkElem.attr('target', '_blank');
 
