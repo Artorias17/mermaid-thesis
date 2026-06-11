@@ -373,17 +373,16 @@ const getStartDate = function (prevTime, dateFormat, str) {
  */
 const parseDuration = function (str) {
   // cspell:disable-next-line
-  const statement = /^(\d+(?:\.\d+)?)([Mdhmswy]|ms)$/.exec(str.trim());
+const statement = /^(\d+(?:\.\d+)?)([Mdhmswy]|ms)$/.exec(str.trim());
   if (statement !== null) {
     return [Number.parseFloat(statement[1]), statement[2]];
   }
   // NaN means an invalid duration
-  return [NaN, 'ms'];
-};
+  return [Number.NaN, 'ms'];
+  };
 
 const getEndDate = function (prevTime, dateFormat, str, inclusive = false) {
   str = str.trim();
-
   // test for until
   const untilRePattern = /^until\s+(?<ids>[\d\w- ]+)/;
   const untilStatement = untilRePattern.exec(str);
