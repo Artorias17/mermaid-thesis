@@ -7,7 +7,12 @@ import type { D3Selection } from '../../../types.js';
 import { getConfig } from '../../../config.js';
 import { getEffectiveHtmlLabels } from '../../../config.js';
 
-export async function note<T extends SVGGraphicsElement>(
+export        /**
+        * 
+        *
+        * @returns unknown
+        */
+       async function note<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node,
   { config: { themeVariables } }: ShapeRenderOptions
@@ -26,7 +31,7 @@ export async function note<T extends SVGGraphicsElement>(
   const { cssStyles } = node;
 
   // add the rect
-  // @ts-ignore TODO: Fix rough typings
+  // @ts-ignore
   const rc = rough.svg(shapeSvg);
   const options = userNodeOverrides(node, {
     fill: themeVariables.noteBkgColor,
