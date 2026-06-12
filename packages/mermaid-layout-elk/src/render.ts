@@ -1123,6 +1123,15 @@ function applyEndIntersectionIfNeeded(
   }
 }
 
+/**
+ * Adjusts an edge path by computing intersection points at node boundaries to ensure correct entry and exit, and trims redundant tail points.
+ *
+ * @param startNode The starting node defining the initial boundary for the path
+ * @param endNode The ending node defining the final boundary for the path
+ * @param originalPoints The array of points representing the edge path to be modified
+ * @param log A logging utility used for debugging and tracing execution
+ * @returns P[]
+ */
 function cutter2(
   startNode: NodeWithVertex,
   endNode: NodeWithVertex,
@@ -1138,7 +1147,7 @@ function cutter2(
 
   const points = [...originalPoints];
   const startCenter = points[0];
-  const endCenter = points[points.length - 1];
+  const endCenter = points.at(-1);
 
   log.debug('PPP cutter2: bounds', { startBounds, endBounds });
   log.debug('PPP cutter2: original points', originalPoints);
@@ -1175,7 +1184,7 @@ function cutter2(
   }
 
   if (!outsidePointForEnd && points.length > 1) {
-    outsidePointForEnd = points[points.length - 2];
+    outsidePointForEnd = points.at(-2);
     outsideIndexForEnd = points.length - 2;
   }
 
@@ -1191,8 +1200,8 @@ function cutter2(
   }
 
   if (points.length > 1) {
-    const lastPoint = points[points.length - 1];
-    const secondLastPoint = points[points.length - 2];
+    const lastPoint = points.at(-1);
+    const secondLastPoint = points.at(-2);
     const distance = Math.sqrt(
       (lastPoint.x - secondLastPoint.x) ** 2 + (lastPoint.y - secondLastPoint.y) ** 2
     );
