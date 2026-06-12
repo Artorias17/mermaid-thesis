@@ -12,7 +12,17 @@ import type { MermaidConfig } from '../../config.type.js';
 import type { D3Selection } from '../../types.js';
 
 // Creates the shapeSvg and inserts text
-export async function textHelper<T extends SVGGraphicsElement>(
+export        /**
+        * This asynchronous function renders text elements for a class diagram node within an SVG structure using D3.js. It constructs groups for annotations, labels, members, and methods, calculates their dimensions, and positions them vertically with appropriate spacing.
+        *
+        * @param parent The parent D3 selection where the SVG group will be inserted
+        * @param node The data object containing node properties like id, annotations, members, and methods
+        * @param config Configuration object containing styling settings like padding
+        * @param useHtmlLabels Flag to determine if HTML labels are used, affecting text padding
+        * @param GAP Optional spacing value between groups, defaulting to config padding or 12
+        * @returns An object containing the created shapeSvg selection and its calculated bounding box bbox
+        */
+       async function textHelper<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: any,
   config: MermaidConfig,
@@ -67,8 +77,6 @@ export async function textHelper<T extends SVGGraphicsElement>(
     methodsYOffset += height + TEXT_PADDING;
   }
 
-  let bbox = shapeSvg.node()!.getBBox();
-
   // Center annotation
   if (annotationGroup !== null) {
     const annotationGroupBBox = annotationGroup.node()!.getBBox();
@@ -78,19 +86,16 @@ export async function textHelper<T extends SVGGraphicsElement>(
   // Adjust label
   labelGroup.attr('transform', `translate(${-labelGroupBBox.width / 2}, ${annotationGroupHeight})`);
 
-  bbox = shapeSvg.node()!.getBBox();
-
   membersGroup.attr(
     'transform',
     `translate(${0}, ${annotationGroupHeight + labelGroupHeight + GAP * 2})`
   );
-  bbox = shapeSvg.node()!.getBBox();
   methodsGroup.attr(
     'transform',
     `translate(${0}, ${annotationGroupHeight + labelGroupHeight + (membersGroupHeight ? membersGroupHeight + GAP * 4 : GAP * 2)})`
   );
 
-  bbox = shapeSvg.node()!.getBBox();
+  const bbox = shapeSvg.node()!.getBBox();
 
   return { shapeSvg, bbox };
 }
