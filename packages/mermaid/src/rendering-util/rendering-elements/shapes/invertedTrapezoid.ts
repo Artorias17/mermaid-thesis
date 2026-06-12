@@ -6,7 +6,14 @@ import rough from 'roughjs';
 import { insertPolygonShape } from './insertPolygonShape.js';
 import type { D3Selection } from '../../../types.js';
 
-export async function inv_trapezoid<T extends SVGGraphicsElement>(
+export        /**
+        * This function generates an inverted trapezoid SVG shape for a diagram node, handling styling, dimensions, and intersection logic while supporting both standard and hand-drawn styles.
+        *
+        * @param parent The D3 selection container where the shape element is appended
+        * @param node The data object containing node properties, styles, and dimensions
+        * @returns D3Selection<T>
+        */
+       async function inv_trapezoid<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node
 ) {
@@ -36,7 +43,6 @@ export async function inv_trapezoid<T extends SVGGraphicsElement>(
     const rc = rough.svg(shapeSvg);
     const options = userNodeOverrides(node, {});
     const pathData = createPathFromPoints(points);
-    // const pathData = createInvertedTrapezoidPathD(0, 0, w, h);
     const roughNode = rc.path(pathData, options);
 
     polygon = shapeSvg
