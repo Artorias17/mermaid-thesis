@@ -1,6 +1,5 @@
 import { log } from '../../logger.js';
-import { cleanAndMerge } from '../../utils.js';
-import { wrapLabel, calculateTextDimensions } from '../../utils.js';
+import { cleanAndMerge, wrapLabel, calculateTextDimensions } from '../../utils.js';
 import { getConfig as commonGetConfig } from '../../config.js';
 import type { TextDimensionConfig } from '../../types.js';
 import {
