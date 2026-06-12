@@ -4,7 +4,12 @@ import type { Edge, LayoutData, Node, NonClusterNode } from '../../types.js';
  * Inject DOMUS-style edge-label dummy nodes (the split-edge label topology used by the
  * DOMUS backend). DDLT uses this so the graph matches the browser without a DOM pass.
  */
-export function injectDomusEdgeLabelNodes(data: LayoutData): void {
+export        /**
+        * Transforms edges with labels into intermediate label nodes connected by dummy edges within the provided layout data, skipping if already processed.
+        *
+        * @param data The layout data object containing nodes and edges to be modified.
+        */
+       function injectDomusEdgeLabelNodes(data: LayoutData): void {
   const hasLabelNodes = (data.nodes ?? []).some((n: Node) =>
     String(n?.id ?? '').startsWith('edge-label-')
   );
@@ -20,7 +25,7 @@ export function injectDomusEdgeLabelNodes(data: LayoutData): void {
 
   const newNodes: NonClusterNode[] = [];
   const newEdges: Edge[] = [];
-  for (const edge of [...(data.edges ?? [])]) {
+  for (const edge of data.edges ?? []) {
     if (edge?.label && String(edge.label).length > 0) {
       const startId = String(edge.start ?? '');
       const endId = String(edge.end ?? '');
