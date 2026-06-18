@@ -500,7 +500,14 @@ function evaluateThresholds(
 // Main function
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function scoreLayout(
+export        /**
+        * This function evaluates the quality of a graph layout by calculating various metrics such as edge length, bends, crossings, and node preservation, then optionally checks them against provided thresholds.
+        *
+        * @param layout Input data containing nodes and edges for the graph layout
+        * @param thresholds Optional constraints defining minimum and maximum acceptable values for specific layout scores
+        * @returns ScoreLayoutResult
+        */
+       function scoreLayout(
   layout: LayoutData,
   thresholds?: Partial<Record<keyof LayoutScores, { min?: number; max?: number }>>
 ): ScoreLayoutResult {
@@ -549,8 +556,8 @@ export function scoreLayout(
 
   // 2. aspectRatio & 9. boundingBoxArea
   const bb = leafBoundingBox(leafNodes);
-  const aspectRatio = bb ? (bb.height === 0 ? Infinity : bb.width / bb.height) : NaN;
-  const boundingBoxArea = bb ? bb.width * bb.height : NaN;
+  const aspectRatio = bb ? (bb.height === 0 ? Infinity : bb.width / bb.height) : Number.NaN;
+  const boundingBoxArea = bb ? bb.width * bb.height : Number.NaN;
 
   // 3. avgBendsPerEdge, 4. totalBends, 10. straightEdgeRatio
   let totalBends = 0;
@@ -561,8 +568,8 @@ export function scoreLayout(
       straightCount++;
     }
   }
-  const avgBendsPerEdge = edgeData.length > 0 ? totalBends / edgeData.length : NaN;
-  const straightEdgeRatio = edgeData.length > 0 ? straightCount / edgeData.length : NaN;
+  const avgBendsPerEdge = edgeData.length > 0 ? totalBends / edgeData.length : Number.NaN;
+  const straightEdgeRatio = edgeData.length > 0 ? straightCount / edgeData.length : Number.NaN;
 
   // 5. crossings
   const crossings = computeCrossings(edgeData.map((ed) => ed.segments));
@@ -587,7 +594,7 @@ export function scoreLayout(
   // a symmetryScore threshold, and evaluateThresholds() treats NaN as a failing
   // value, so this never contributes a passing signal and the overall score is
   // not symmetry-aware. TODO: implement symmetry detection.
-  const symmetryScore = NaN;
+  const symmetryScore = Number.NaN;
 
   const scores: LayoutScores = {
     edgeLengthRatio,

@@ -371,7 +371,15 @@ const outsideNode = (node, point) => {
   return dx >= w || dy >= h;
 };
 
-export const intersection = (node, outsidePoint, insidePoint) => {
+export        /**
+        * Calculates the intersection point between a line segment defined by two points and the boundary of a rectangular node.
+        *
+        * @param node Defines the rectangular geometry including position and dimensions
+        * @param outsidePoint A coordinate point located outside the node boundary
+        * @param insidePoint A coordinate point located inside the node boundary
+        * @returns An object containing x and y properties representing the intersection coordinates
+        */
+       const intersection = (node, outsidePoint, insidePoint) => {
   log.debug(`intersection calc abc89:
   outsidePoint: ${JSON.stringify(outsidePoint)}
   insidePoint : ${JSON.stringify(insidePoint)}
@@ -381,7 +389,6 @@ export const intersection = (node, outsidePoint, insidePoint) => {
 
   const dx = Math.abs(x - insidePoint.x);
   const w = node.width / 2;
-  let r = insidePoint.x < outsidePoint.x ? w - dx : w + dx;
   const h = node.height / 2;
 
   const Q = Math.abs(outsidePoint.y - insidePoint.y);
@@ -390,7 +397,7 @@ export const intersection = (node, outsidePoint, insidePoint) => {
   if (Math.abs(y - outsidePoint.y) * w > Math.abs(x - outsidePoint.x) * h) {
     // Intersection is top or bottom of rect.
     let q = insidePoint.y < outsidePoint.y ? outsidePoint.y - h - y : y - h - outsidePoint.y;
-    r = (R * q) / Q;
+    let r = (R * q) / Q;
     const res = {
       x: insidePoint.x < outsidePoint.x ? insidePoint.x + r : insidePoint.x - R + r,
       y: insidePoint.y < outsidePoint.y ? insidePoint.y + Q - q : insidePoint.y - Q + q,
@@ -412,6 +419,7 @@ export const intersection = (node, outsidePoint, insidePoint) => {
     return res;
   } else {
     // Intersection on sides of rect
+    let r;
     if (insidePoint.x < outsidePoint.x) {
       r = outsidePoint.x - w - x;
     } else {
@@ -436,6 +444,35 @@ export const intersection = (node, outsidePoint, insidePoint) => {
   }
 };
 
+/**
+ * Determines whether a specific point lies within the boundaries of a given node.
+ *
+ * @param node 
+ * @param point 
+ * @returns Boolean indicating whether the point is inside the node (true) or outside (false).
+ */
+const isInsideNode = (node, point) => {
+  return !outsideNode(node, point);
+};
+
+/**
+ * Checks if a specific point exists within an array of points by comparing their x and y coordinates.
+ *
+ * @param points 
+ * @param point 
+ * @returns A boolean indicating whether the point was found in the points array.
+ */
+const hasPoint = (points, point) => {
+  return points.some((p) => p.x === point.x && p.y === point.y);
+};
+
+/**
+ * This function processes a path of points to clip it against a boundary node. It returns an array containing the original points outside the boundary and the calculated intersection point where the path enters the boundary.
+ *
+ * @param _points Input sequence of coordinate points defining a path
+ * @param boundaryNode Boundary geometry used to determine clipping intersections
+ * @returns Array of point objects
+ */
 const cutPathAtIntersect = (_points, boundaryNode) => {
   log.warn('abc88 cutPathAtIntersect', _points, boundaryNode);
   let points = [];
@@ -444,17 +481,12 @@ const cutPathAtIntersect = (_points, boundaryNode) => {
   _points.forEach((point) => {
     log.info('abc88 checking point', point, boundaryNode);
 
-    if (!outsideNode(boundaryNode, point) && !isInside) {
+    if (isInsideNode(boundaryNode, point) && !isInside) {
       const inter = intersection(boundaryNode, lastPointOutside, point);
       log.debug('abc88 inside', point, lastPointOutside, inter);
       log.debug('abc88 intersection', inter, boundaryNode);
 
-      let pointPresent = false;
-      points.forEach((p) => {
-        pointPresent = pointPresent || (p.x === inter.x && p.y === inter.y);
-      });
-
-      if (!points.some((e) => e.x === inter.x && e.y === inter.y)) {
+      if (!hasPoint(points, inter)) {
         points.push(inter);
       } else {
         log.warn('abc88 no intersect', inter, points);
@@ -875,14 +907,14 @@ export const insertEdge = function (
   //     .attr('cy', point.y);
   // });
 
-  let url = '';
+let url = '';
   if (getConfig().flowchart.arrowMarkerAbsolute || getConfig().state.arrowMarkerAbsolute) {
     url =
-      window.location.protocol +
+      globalThis.location.protocol +
       '//' +
-      window.location.host +
-      window.location.pathname +
-      window.location.search;
+      globalThis.location.host +
+      globalThis.location.pathname +
+      globalThis.location.search;
     url = url.replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   }
   log.info('arrowTypeStart', edge.arrowTypeStart);

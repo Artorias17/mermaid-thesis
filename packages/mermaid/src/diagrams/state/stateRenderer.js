@@ -86,6 +86,18 @@ const getLabelWidth = (text) => {
   return text ? text.length * conf.fontSizeFactor : 1;
 };
 
+/**
+ * Recursively renders a state diagram by constructing a graph structure, applying layout algorithms, and positioning SVG elements based on states and relations.
+ *
+ * @param doc Array of document statements defining the diagram content
+ * @param diagram D3 selection representing the SVG container for rendering
+ * @param parentId Identifier for the parent state used in nested diagrams
+ * @param altBkg Flag to control alternating background styling
+ * @param root Root D3 selection for DOM manipulation
+ * @param domDocument DOM document reference for querying elements
+ * @param diagObj Diagram object containing database states and relations
+ * @returns Object containing id, label, width, and height of the rendered state
+ */
 const renderDoc = (doc, diagram, parentId, altBkg, root, domDocument, diagObj) => {
   // Layout graph, Create a new directed graph
   const graph = new graphlib.Graph({
@@ -278,8 +290,8 @@ const renderDoc = (doc, diagram, parentId, altBkg, root, domDocument, diagObj) =
   stateBox = svgElem.getBBox();
 
   const stateInfo = {
-    id: parentId ? parentId : 'root',
-    label: parentId ? parentId : 'root',
+    id: parentId || 'root',
+    label: parentId || 'root',
     width: 0,
     height: 0,
   };

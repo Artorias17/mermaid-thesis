@@ -10,7 +10,14 @@ import { textHelper } from '../../../diagrams/class/shapeUtil.js';
 import { evaluate } from '../../../diagrams/common/common.js';
 import type { D3Selection } from '../../../types.js';
 
-export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
+export        /**
+        * This function renders a UML class box diagram element using D3.js and Rough.js, handling layout calculations, text positioning, and styling for class members and methods.
+        *
+        * @param parent The parent D3 selection where the class box SVG will be appended.
+        * @param node The data object representing the class node containing properties like members, methods, and styles.
+        * @returns D3Selection<SVGGraphicsElement>
+        */
+       async function classBox<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
   const config = getConfig();
   const { themeVariables } = config;
   const { useGradient } = themeVariables;
@@ -62,25 +69,35 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
 
   const x = -w / 2;
   const y = -h / 2;
-  let extraHeight = renderExtraBox
-    ? PADDING * 2
-    : classNode.members.length === 0 && classNode.methods.length === 0
-      ? -PADDING
-      : 0;
+  
+  // Extract nested ternary for extraHeight
+  let extraHeight: number;
+  if (renderExtraBox) {
+    extraHeight = PADDING * 2;
+  } else if (classNode.members.length === 0 && classNode.methods.length === 0) {
+    extraHeight = -PADDING;
+  } else {
+    extraHeight = 0;
+  }
+  
   if (nodeHeightGreater) {
     extraHeight = PADDING * 2;
+  }
+
+  // Extract nested ternary for padding offset
+  let paddingOffset: number;
+  if (renderExtraBox) {
+    paddingOffset = PADDING;
+  } else if (classNode.members.length === 0 && classNode.methods.length === 0) {
+    paddingOffset = -PADDING / 2;
+  } else {
+    paddingOffset = 0;
   }
 
   // Create and center rectangle
   const roughRect = rc.rectangle(
     x - PADDING,
-    y -
-      PADDING -
-      (renderExtraBox
-        ? PADDING
-        : classNode.members.length === 0 && classNode.methods.length === 0
-          ? -PADDING / 2
-          : 0),
+    y - PADDING - paddingOffset,
     w + 2 * PADDING,
     h + 2 * PADDING + extraHeight,
     options
@@ -107,13 +124,7 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
       labelGroupHeight +
       y +
       PADDING -
-      (y -
-        PADDING -
-        (renderExtraBox
-          ? PADDING
-          : classNode.members.length === 0 && classNode.methods.length === 0
-            ? -PADDING / 2
-            : 0))) /
+      (y - PADDING - paddingOffset)) /
     2;
   // Rect is centered so now adjust labels.
   // TODO: Fix types
@@ -136,11 +147,7 @@ export async function classBox<T extends SVGGraphicsElement>(parent: D3Selection
       translateY +
       y +
       PADDING -
-      (renderExtraBox
-        ? PADDING
-        : classNode.members.length === 0 && classNode.methods.length === 0
-          ? -PADDING / 2
-          : 0);
+      paddingOffset;
     if (text.attr('class').includes('methods-group')) {
       const membersGroupHeightForMethods = Math.max(membersGroupHeight, GAP / 2);
       if (nodeHeightGreater) {

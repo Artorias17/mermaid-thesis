@@ -19,7 +19,14 @@ export const clear = () => {
   terminalLabels = {};
 };
 
-export const insertEdgeLabel = async (elem, edge) => {
+export        /**
+        * Asynchronously creates and positions SVG or HTML labels for a graph edge, including the main label and optional start/end terminal labels.
+        *
+        * @param elem The parent SVG container or selection where the label elements will be inserted
+        * @param edge The edge data object containing label text, styles, ID, and terminal label configurations
+        * @returns The created main label element (text or HTML)
+        */
+       const insertEdgeLabel = async (elem, edge) => {
   const config = getConfig();
   const useHtmlLabels = getEffectiveHtmlLabels(config);
 
@@ -37,9 +44,8 @@ export const insertEdgeLabel = async (elem, edge) => {
     {
       style: edge.labelStyle,
       useHtmlLabels,
-      // TODO: The old code only set addSvgBackground when using markdown, but
-      // this function is only used by block diagrams which never use markdown.
-      addSvgBackground: isMarkdown,
+      // Block diagrams never use markdown, so addSvgBackground is always false
+      addSvgBackground: false,
       isNode: false,
       markdown: isMarkdown,
       // If using markdown, wrap using default width
@@ -119,9 +125,8 @@ export const insertEdgeLabel = async (elem, edge) => {
   }
   if (edge.endLabelLeft) {
     const endEdgeLabelLeft = elem.insert('g').attr('class', 'edgeTerminals');
-    // TODO: Remove? `inner` is not used
     const inner = endEdgeLabelLeft.insert('g').attr('class', 'inner');
-    const endLabelElement = await createLabel(endEdgeLabelLeft, edge.endLabelLeft, edge.labelStyle);
+    const endLabelElement = await createLabel(inner, edge.endLabelLeft, edge.labelStyle);
     fo = endLabelElement;
     let slBox = endLabelElement.getBBox();
     if (useHtmlLabels) {
@@ -141,10 +146,9 @@ export const insertEdgeLabel = async (elem, edge) => {
   }
   if (edge.endLabelRight) {
     const endEdgeLabelRight = elem.insert('g').attr('class', 'edgeTerminals');
-    // TODO: Remove? `inner` is not used
     const inner = endEdgeLabelRight.insert('g').attr('class', 'inner');
     const endLabelElement = await createLabel(
-      endEdgeLabelRight,
+      inner,
       edge.endLabelRight,
       edge.labelStyle
     );
@@ -179,7 +183,13 @@ function setTerminalWidth(fo, value) {
   }
 }
 
-export const positionEdgeLabel = (edge, paths) => {
+export        /**
+        * Updates the position of edge and terminal labels by calculating coordinates based on path data and applying SVG transform attributes.
+        *
+        * @param edge Graph edge object containing label flags and coordinates
+        * @param paths Object containing path data used for position calculations
+        */
+       const positionEdgeLabel = (edge, paths) => {
   log.debug('Moving label abc88 ', edge.id, edge.label, edgeLabels[edge.id], paths);
   let path = paths.updatedPath ? paths.updatedPath : paths.originalPath;
   const siteConfig = getConfig();
@@ -189,7 +199,6 @@ export const positionEdgeLabel = (edge, paths) => {
     let x = edge.x;
     let y = edge.y;
     if (path) {
-      //   // debugger;
       const pos = utils.calcLabelPosition(path);
       log.debug(
         'Moving label ' + edge.label + ' from (',
@@ -210,13 +219,11 @@ export const positionEdgeLabel = (edge, paths) => {
     el.attr('transform', `translate(${x}, ${y + subGraphTitleTotalMargin / 2})`);
   }
 
-  //let path = paths.updatedPath ? paths.updatedPath : paths.originalPath;
   if (edge.startLabelLeft) {
     const el = terminalLabels[edge.id].startLeft;
     let x = edge.x;
     let y = edge.y;
     if (path) {
-      // debugger;
       const pos = utils.calcTerminalLabelPosition(edge.arrowTypeStart ? 10 : 0, 'start_left', path);
       x = pos.x;
       y = pos.y;
@@ -228,7 +235,6 @@ export const positionEdgeLabel = (edge, paths) => {
     let x = edge.x;
     let y = edge.y;
     if (path) {
-      // debugger;
       const pos = utils.calcTerminalLabelPosition(
         edge.arrowTypeStart ? 10 : 0,
         'start_right',
@@ -244,7 +250,6 @@ export const positionEdgeLabel = (edge, paths) => {
     let x = edge.x;
     let y = edge.y;
     if (path) {
-      // debugger;
       const pos = utils.calcTerminalLabelPosition(edge.arrowTypeEnd ? 10 : 0, 'end_left', path);
       x = pos.x;
       y = pos.y;
@@ -256,7 +261,6 @@ export const positionEdgeLabel = (edge, paths) => {
     let x = edge.x;
     let y = edge.y;
     if (path) {
-      // debugger;
       const pos = utils.calcTerminalLabelPosition(edge.arrowTypeEnd ? 10 : 0, 'end_right', path);
       x = pos.x;
       y = pos.y;
