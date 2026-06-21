@@ -111,22 +111,13 @@ const sanitizeNumberValue = (value: unknown, fallback: number): number => {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 };
 
-/**
- * This function parses an input value into a valid positive font size number. It returns the parsed number if valid, or undefined if the input is invalid or non-positive.
- *
- * @param value The input value to be parsed into a font size number
- * @returns number | undefined
- */
 const parseThemeFontSize = (value: unknown): number | undefined => {
-  let parsed: number;
-
-  if (typeof value === 'number') {
-    parsed = value;
-  } else if (typeof value === 'string') {
-    parsed = Number.parseFloat(value);
-  } else {
-    parsed = Number.NaN;
-  }
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number.parseFloat(value)
+        : Number.NaN;
 
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 };

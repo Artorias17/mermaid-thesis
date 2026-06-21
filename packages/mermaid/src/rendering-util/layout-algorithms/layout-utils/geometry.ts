@@ -142,15 +142,8 @@ export function normalizePolyline(points: Point[]): NormalizedPolyline {
 }
 
 /** Euclidean distance between two points */
-export        /**
-        * Calculates the Euclidean distance between two 2D points.
-        *
-        * @param a The first 2D point coordinate
-        * @param b The second 2D point coordinate
-        * @returns A number representing the Euclidean distance
-        */
-       function distance(a: Point, b: Point): number {
-  return Math.hypot(b.x - a.x, b.y - a.y);
+export function distance(a: Point, b: Point): number {
+  return Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2);
 }
 
 /**

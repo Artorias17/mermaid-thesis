@@ -42,14 +42,17 @@ export const getClasses = function (
 export const draw = async function (text: string, id: string, _version: string, diag: any) {
   log.info('REF0:');
   log.info('Drawing state diagram (v2)', id);
-const { securityLevel, state: conf, layout } = getConfig();
+  const { securityLevel, state: conf, layout } = getConfig();
   // Extracting the data from the parsed structure into a more usable form
   // Not related to the refactoring, but this is the first step in the rendering process
   diag.db.extract(diag.db.getRootDocV2());
 
+  //const DIR = getDir(diag.db.getRootDocV2());
+
   // The getData method provided in all supported diagrams is used to extract the data from the parsed structure
   // into the Layout data format
   const data4Layout = diag.db.getData() as LayoutData;
+
   // Create the root SVG - the element is the div containing the SVG element
   const svg = getDiagramElement(id, securityLevel);
 

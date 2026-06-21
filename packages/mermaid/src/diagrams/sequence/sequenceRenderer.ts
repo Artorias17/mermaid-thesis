@@ -175,15 +175,12 @@ export const bounds = {
       stopy: undefined,
       title: title.message,
       wrap: title.wrap,
-width: title.width,
+      width: title.width,
       height: 0,
       fill: fill,
     };
   },
-  newLoop: function (title, fill) {
-    if (title === undefined) {
-      title = { message: undefined, wrap: false, width: undefined };
-    }
+  newLoop: function (title = { message: undefined, wrap: false, width: undefined }, fill) {
     this.sequenceItems.push(this.createLoop(title, fill));
   },
   endLoop: function () {

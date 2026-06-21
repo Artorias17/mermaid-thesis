@@ -40,19 +40,14 @@ function manifestEntryMap(
 /**
  * Discover every `.sizes.json` under the layout-tests folder with a sibling `.mmd`.
  */
-export        /**
-        * This function discovers layout test fixtures by scanning a directory for size files and their corresponding metadata. It validates file existence, applies manifest overrides, and returns an array of configured fixtures.
-        *
-        * @returns LayoutTestFixture[]
-        */
-       function discoverLayoutTestFixtures(): LayoutTestFixture[] {
+export function discoverLayoutTestFixtures(): LayoutTestFixture[] {
   const baseDir = layoutTestsDir();
   const manifest = loadManifest(baseDir);
   const manifestById = manifestEntryMap(manifest);
 
   const sizesPaths: string[] = [];
   walkSizesFiles(baseDir, sizesPaths);
-  sizesPaths.sort((a, b) => a.localeCompare(b));
+  sizesPaths.sort();
 
   const out: LayoutTestFixture[] = [];
   const problems: string[] = [];

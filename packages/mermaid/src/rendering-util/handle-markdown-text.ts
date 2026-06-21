@@ -117,22 +117,15 @@ export function nonMarkdownToHTML(text: string) {
   }</p>`;
 }
 
-export        /**
-        * Converts a markdown string into HTML using the marked lexer, handling specific token types like text, strong, and em while respecting auto-wrap configuration.
-        *
-        * @param markdown The input markdown text to be converted.
-        * @param markdownAutoWrap Configuration flag to disable automatic line wrapping in text nodes.
-        * @returns string
-        */
-       function markdownToHTML(markdown: string, { markdownAutoWrap }: MermaidConfig = {}) {
+export function markdownToHTML(markdown: string, { markdownAutoWrap }: MermaidConfig = {}) {
   const nodes = marked.lexer(markdown);
 
   function output(node: Token): string {
     if (node.type === 'text') {
       if (markdownAutoWrap === false) {
-        return node.text.replaceAll(/\n */g, '<br/>').replaceAll(/ /g, '&nbsp;');
+        return node.text.replace(/\n */g, '<br/>').replace(/ /g, '&nbsp;');
       }
-      return node.text.replaceAll(/\n */g, '<br/>');
+      return node.text.replace(/\n */g, '<br/>');
     } else if (node.type === 'strong') {
       return `<strong>${node.tokens?.map(output).join('')}</strong>`;
     } else if (node.type === 'em') {

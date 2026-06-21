@@ -312,318 +312,7 @@ export function separateSharedRenderedTerminalLanes(
   }
 }
 
-export        /**
-        * Determines if a candidate path for an edge is safe by verifying it does not collide with nodes, labels, or other edges.
-        *
-        * @param edge 
-        * @param candidate 
-        * @param realNodeRects 
-        * @param labelRects 
-        * @param edges 
-        * @param BUFFER 
-        * @returns A boolean indicating whether the candidate path is valid (true) or collides with existing elements (false).
-        */
-       function isCandidateSafe(
-  edge: any,
-  candidate: PointLite[],
-  realNodeRects: RectBounds[],
-  labelRects: RectBounds[],
-  edges: any[],
-  BUFFER: number
-): boolean {
-  const sourceId = (edge as { start?: string }).start;
-  const targetId = (edge as { end?: string }).end;
-  const candidateSegments = segmentsFor(candidate);
-  if (candidateSegments.length !== candidate.length - 1) {
-    return false;
-  }
-
-  const endpointIds = [sourceId, targetId].filter((id): id is string => Boolean(id));
-  
-  if (hasNodeCollision(candidateSegments, realNodeRects, endpointIds, BUFFER)) {
-    return false;
-  }
-  
-  if (hasLabelCollision(candidateSegments, labelRects, BUFFER)) {
-    return false;
-  }
-  
-  if (hasEdgeConflict(candidateSegments, edge, edges)) {
-    return false;
-  }
-
-  return true;
-}
-
-/**
- * Checks whether any of the provided candidate segments intersect with the bounding rectangles of real nodes, accounting for a specified buffer distance.
- *
- * @param candidateSegments 
- * @param realNodeRects 
- * @param endpointIds 
- * @param BUFFER 
- * @returns A boolean indicating whether a collision was detected between any candidate segment and a real node rectangle.
- */
-function hasNodeCollision(
-  candidateSegments: OrthogonalSegment[],
-  realNodeRects: RectBounds[],
-  endpointIds: string[],
-  BUFFER: number
-): boolean {
-  for (const segment of candidateSegments) {
-    if (segmentHitsAnyRect(segment.a, segment.b, realNodeRects, endpointIds, -BUFFER)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * 
- *
- * @returns unknown
- */
-function hasLabelCollision(
-  candidateSegments: OrthogonalSegment[],
-  labelRects: RectBounds[],
-  BUFFER: number
-): boolean {
-  for (const segment of candidateSegments) {
-    if (segmentHitsAnyRect(segment.a, segment.b, labelRects, [], -BUFFER)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Determines whether the provided candidate segments conflict with any existing edges in the layout, excluding the specified edge and layout-only edges. Conflicts are identified through same-axis segment overlap or strict orthogonal crossing.
- *
- * @param candidateSegments 
- * @param edge 
- * @param edges 
- * @returns Boolean indicating true if a conflict is found between candidate segments and other edges, false otherwise.
- */
-function hasEdgeConflict(
-  candidateSegments: OrthogonalSegment[],
-  edge: any,
-  edges: any[]
-): boolean {
-  for (const other of edges) {
-    if (other === edge || (other as { isLayoutOnly?: boolean }).isLayoutOnly) {
-      continue;
-    }
-    const otherPoints = (other as { points?: PointLite[] }).points;
-    if (!otherPoints || otherPoints.length < 2) {
-      continue;
-    }
-    const otherSegments = segmentsFor(dedupeConsecutivePoints(otherPoints));
-    
-    for (const candidateSegment of candidateSegments) {
-      for (const otherSegment of otherSegments) {
-        if (sameAxisSegmentOverlapLength(candidateSegment, otherSegment, 0.5) >= MIN_SHARED) {
-          return true;
-        }
-        if (
-          orthogonalSegmentsStrictlyCross(
-            candidateSegment.a,
-            candidateSegment.b,
-            otherSegment.a,
-            otherSegment.b,
-            EPS_LOCAL
-          )
-        ) {
-          return true;
-        }
-      }
-    }
-  }
-  return false;
-}
-
-/**
- * Attempts to detect and remove a dogleg pattern (vertical or horizontal, terminal or middle) from the points array starting at index i.
- *
- * @param points 
- * @param i 
- * @returns Returns a modified PointLite array with the dogleg removed if a pattern is detected, otherwise undefined.
- */
-function detectAndRemoveDogleg(points: PointLite[], i: number): PointLite[] | undefined {
-  if (i + 4 >= points.length) {
-    return undefined;
-  }
-  const p0 = points[i];
-  const p1 = points[i + 1];
-  const p2 = points[i + 2];
-  const p3 = points[i + 3];
-  const p4 = points[i + 4];
-
-  if (isTerminalVerticalDogleg(p0, p1, p2, p3, p4)) {
-    return buildDoglegRemoval(points, i, 4);
-  }
-  
-  if (isTerminalHorizontalDogleg(p0, p1, p2, p3, p4)) {
-    return buildDoglegRemoval(points, i, 4);
-  }
-
-  if (i + 5 >= points.length) {
-    return undefined;
-  }
-  const p5 = points[i + 5];
-
-  if (isMiddleVerticalDogleg(p0, p1, p2, p3, p4, p5)) {
-    return buildDoglegRemoval(points, i, 5);
-  }
-  
-  if (isMiddleHorizontalDogleg(p0, p1, p2, p3, p4, p5)) {
-    return buildDoglegRemoval(points, i, 5);
-  }
-
-  return undefined;
-}
-
-/**
- * Determines whether a sequence of five points constitutes a terminal vertical dogleg geometry, characterized by alternating horizontal and vertical segments with specific x-coordinate alignments.
- *
- * @param p0 
- * @param p1 
- * @param p2 
- * @param p3 
- * @param p4 
- * @returns A boolean value indicating whether the points satisfy the terminal vertical dogleg constraints.
- */
-function isTerminalVerticalDogleg(
-  p0: PointLite,
-  p1: PointLite,
-  p2: PointLite,
-  p3: PointLite,
-  p4: PointLite
-): boolean {
-  return (
-    isHorizontalSegment(p0, p1) &&
-    isVerticalSegment(p1, p2) &&
-    isHorizontalSegment(p2, p3) &&
-    isVerticalSegment(p3, p4) &&
-    sameX(p0, p3, EPS_LOCAL) &&
-    sameX(p0, p4, EPS_LOCAL) &&
-    sameX(p1, p2, EPS_LOCAL) &&
-    (p1.x - p0.x) * (p3.x - p2.x) < 0
-  );
-}
-
-/**
- * Determines if a sequence of five points forms a terminal horizontal dogleg pattern. This pattern requires alternating vertical and horizontal segments where the start, third, and end points share a Y-coordinate, the middle two points share a Y-coordinate, and the vertical segments traverse in opposite directions.
- *
- * @param p0 
- * @param p1 
- * @param p2 
- * @param p3 
- * @param p4 
- * @returns boolean indicating whether the points satisfy the terminal horizontal dogleg criteria.
- */
-function isTerminalHorizontalDogleg(
-  p0: PointLite,
-  p1: PointLite,
-  p2: PointLite,
-  p3: PointLite,
-  p4: PointLite
-): boolean {
-  return (
-    isVerticalSegment(p0, p1) &&
-    isHorizontalSegment(p1, p2) &&
-    isVerticalSegment(p2, p3) &&
-    isHorizontalSegment(p3, p4) &&
-    sameY(p0, p3, EPS_LOCAL) &&
-    sameY(p0, p4, EPS_LOCAL) &&
-    sameY(p1, p2, EPS_LOCAL) &&
-    (p1.y - p0.y) * (p3.y - p2.y) < 0
-  );
-}
-
-/**
- * Determines if a sequence of six points forms a middle vertical dogleg pattern. This pattern requires alternating vertical and horizontal segments with specific x-coordinate alignments and opposing horizontal directions.
- *
- * @param p0 
- * @param p1 
- * @param p2 
- * @param p3 
- * @param p4 
- * @param p5 
- * @returns boolean indicating whether the points satisfy the middle vertical dogleg geometric constraints.
- */
-function isMiddleVerticalDogleg(
-  p0: PointLite,
-  p1: PointLite,
-  p2: PointLite,
-  p3: PointLite,
-  p4: PointLite,
-  p5: PointLite
-): boolean {
-  return (
-    isVerticalSegment(p0, p1) &&
-    isHorizontalSegment(p1, p2) &&
-    isVerticalSegment(p2, p3) &&
-    isHorizontalSegment(p3, p4) &&
-    isVerticalSegment(p4, p5) &&
-    sameX(p0, p4, EPS_LOCAL) &&
-    sameX(p0, p5, EPS_LOCAL) &&
-    sameX(p2, p3, EPS_LOCAL) &&
-    (p2.x - p1.x) * (p4.x - p3.x) < 0
-  );
-}
-
-/**
- * Determines if a sequence of six points forms a middle horizontal dogleg pattern. This pattern requires alternating horizontal and vertical segments (H-V-H-V-H) where the outer horizontal segments align vertically, and the inner vertical segments extend in opposite directions.
- *
- * @param p0 
- * @param p1 
- * @param p2 
- * @param p3 
- * @param p4 
- * @param p5 
- * @returns A boolean indicating whether the points satisfy the middle horizontal dogleg geometric constraints.
- */
-function isMiddleHorizontalDogleg(
-  p0: PointLite,
-  p1: PointLite,
-  p2: PointLite,
-  p3: PointLite,
-  p4: PointLite,
-  p5: PointLite
-): boolean {
-  return (
-    isHorizontalSegment(p0, p1) &&
-    isVerticalSegment(p1, p2) &&
-    isHorizontalSegment(p2, p3) &&
-    isVerticalSegment(p3, p4) &&
-    isHorizontalSegment(p4, p5) &&
-    sameY(p0, p4, EPS_LOCAL) &&
-    sameY(p0, p5, EPS_LOCAL) &&
-    sameY(p2, p3, EPS_LOCAL) &&
-    (p2.y - p1.y) * (p4.y - p3.y) < 0
-  );
-}
-
-/**
- * Removes a sequence of points from the input array starting after index i up to i + skipCount, connecting the point at i directly to the point at i + skipCount, and finally deduplicates any consecutive duplicate points.
- *
- * @param points 
- * @param i 
- * @param skipCount 
- * @returns A new array of PointLite objects with the specified segment removed and consecutive duplicates eliminated.
- */
-function buildDoglegRemoval(points: PointLite[], i: number, skipCount: number): PointLite[] {
-  const pEnd = points[i + skipCount];
-  return dedupeConsecutivePoints([...points.slice(0, i + 1), pEnd, ...points.slice(i + skipCount + 1)]);
-}
-
-/**
- * Iteratively removes redundant rectangular doglegs from edge paths if the simplified path avoids collisions with nodes, labels, and other edges.
- *
- * @param edges Array of edge objects containing path points to be optimized
- * @param nodeByIdMap Map of node identifiers to node objects used for collision detection
- */
-function collapseRedundantRectangularDoglegs(
+export function collapseRedundantRectangularDoglegs(
   edges: any[],
   nodeByIdMap: Map<string, any>
 ): void {
@@ -634,6 +323,123 @@ function collapseRedundantRectangularDoglegs(
     nodeByIdMap.values()
   );
 
+  const candidateIsSafe = (edge: any, candidate: PointLite[]): boolean => {
+    const sourceId = (edge as { start?: string }).start;
+    const targetId = (edge as { end?: string }).end;
+    const candidateSegments = segmentsFor(candidate);
+    if (candidateSegments.length !== candidate.length - 1) {
+      return false;
+    }
+
+    const endpointIds = [sourceId, targetId].filter((id): id is string => Boolean(id));
+    for (const segment of candidateSegments) {
+      if (segmentHitsAnyRect(segment.a, segment.b, realNodeRects, endpointIds, -BUFFER)) {
+        return false;
+      }
+      if (segmentHitsAnyRect(segment.a, segment.b, labelRects, [], -BUFFER)) {
+        return false;
+      }
+    }
+
+    for (const other of edges) {
+      if (other === edge || (other as { isLayoutOnly?: boolean }).isLayoutOnly) {
+        continue;
+      }
+      const otherPoints = (other as { points?: PointLite[] }).points;
+      if (!otherPoints || otherPoints.length < 2) {
+        continue;
+      }
+      for (const candidateSegment of candidateSegments) {
+        for (const otherSegment of segmentsFor(dedupeConsecutivePoints(otherPoints))) {
+          if (sameAxisSegmentOverlapLength(candidateSegment, otherSegment, 0.5) >= MIN_SHARED) {
+            return false;
+          }
+          if (
+            orthogonalSegmentsStrictlyCross(
+              candidateSegment.a,
+              candidateSegment.b,
+              otherSegment.a,
+              otherSegment.b,
+              EPS_LOCAL
+            )
+          ) {
+            return false;
+          }
+        }
+      }
+    }
+
+    return true;
+  };
+
+  const withoutDogleg = (points: PointLite[], i: number): PointLite[] | undefined => {
+    if (i + 4 >= points.length) {
+      return undefined;
+    }
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const p2 = points[i + 2];
+    const p3 = points[i + 3];
+    const p4 = points[i + 4];
+
+    const terminalVerticalDogleg =
+      isHorizontalSegment(p0, p1) &&
+      isVerticalSegment(p1, p2) &&
+      isHorizontalSegment(p2, p3) &&
+      isVerticalSegment(p3, p4) &&
+      sameX(p0, p3, EPS_LOCAL) &&
+      sameX(p0, p4, EPS_LOCAL) &&
+      sameX(p1, p2, EPS_LOCAL) &&
+      (p1.x - p0.x) * (p3.x - p2.x) < 0;
+
+    const terminalHorizontalDogleg =
+      isVerticalSegment(p0, p1) &&
+      isHorizontalSegment(p1, p2) &&
+      isVerticalSegment(p2, p3) &&
+      isHorizontalSegment(p3, p4) &&
+      sameY(p0, p3, EPS_LOCAL) &&
+      sameY(p0, p4, EPS_LOCAL) &&
+      sameY(p1, p2, EPS_LOCAL) &&
+      (p1.y - p0.y) * (p3.y - p2.y) < 0;
+
+    if (terminalVerticalDogleg || terminalHorizontalDogleg) {
+      return dedupeConsecutivePoints([...points.slice(0, i + 1), p4, ...points.slice(i + 5)]);
+    }
+
+    if (i + 5 >= points.length) {
+      return undefined;
+    }
+    const p5 = points[i + 5];
+
+    const verticalDogleg =
+      isVerticalSegment(p0, p1) &&
+      isHorizontalSegment(p1, p2) &&
+      isVerticalSegment(p2, p3) &&
+      isHorizontalSegment(p3, p4) &&
+      isVerticalSegment(p4, p5) &&
+      sameX(p0, p4, EPS_LOCAL) &&
+      sameX(p0, p5, EPS_LOCAL) &&
+      sameX(p2, p3, EPS_LOCAL) &&
+      (p2.x - p1.x) * (p4.x - p3.x) < 0;
+
+    const horizontalDogleg =
+      isHorizontalSegment(p0, p1) &&
+      isVerticalSegment(p1, p2) &&
+      isHorizontalSegment(p2, p3) &&
+      isVerticalSegment(p3, p4) &&
+      isHorizontalSegment(p4, p5) &&
+      sameY(p0, p4, EPS_LOCAL) &&
+      sameY(p0, p5, EPS_LOCAL) &&
+      sameY(p2, p3, EPS_LOCAL) &&
+      (p2.y - p1.y) * (p4.y - p3.y) < 0;
+
+    if (!verticalDogleg && !horizontalDogleg) {
+      return undefined;
+    }
+
+    return dedupeConsecutivePoints([...points.slice(0, i + 1), p5, ...points.slice(i + 6)]);
+  };
+
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
     let fixed = false;
     for (const edge of edges) {
@@ -642,11 +448,8 @@ function collapseRedundantRectangularDoglegs(
       }
       const points = dedupeConsecutivePoints((edge as { points?: PointLite[] }).points ?? []);
       for (let i = 0; i <= points.length - 5; i++) {
-        const candidate = detectAndRemoveDogleg(points, i);
-        if (!candidate) {
-          continue;
-        }
-        if (!isCandidateSafe(edge, candidate, realNodeRects, labelRects, edges, BUFFER)) {
+        const candidate = withoutDogleg(points, i);
+        if (!candidate || !candidateIsSafe(edge, candidate)) {
           continue;
         }
         (edge as { points: PointLite[] }).points = candidate;
@@ -663,13 +466,7 @@ function collapseRedundantRectangularDoglegs(
   }
 }
 
-export        /**
-        * Iteratively optimizes orthogonal edge paths in a graph layout to minimize crossings and bends while ensuring paths do not intersect node interiors.
-        *
-        * @param edges Array of edge objects representing connections to be optimized
-        * @param nodeByIdMap Map containing node objects indexed by their unique identifiers
-        */
-       function resolveRenderedOrthogonalCrossings(
+export function resolveRenderedOrthogonalCrossings(
   edges: any[],
   nodeByIdMap: Map<string, any>
 ): void {
@@ -683,28 +480,27 @@ export        /**
     rect: RectLite;
   }
 
-  const realNodes: NodeInfo[] = Array.from(nodeByIdMap.values())
-    .filter((node) => {
-      return !(
-        (node as { isGroup?: boolean }).isGroup ||
-        (node as { isEdgeLabel?: boolean }).isEdgeLabel
-      );
-    })
-    .filter((node) => {
-      const rect = rectOfNodeBounds(node);
-      return rect !== undefined;
-    })
-    .map((node) => {
-      const cx = (node as { x?: number }).x ?? 0;
-      const cy = (node as { y?: number }).y ?? 0;
-      const rect = rectOfNodeBounds(node)!;
-      return {
-        id: String((node as { id?: string }).id ?? ''),
-        cx,
-        cy,
-        rect,
-      };
+  const realNodes: NodeInfo[] = [];
+  for (const node of nodeByIdMap.values()) {
+    if (
+      (node as { isGroup?: boolean }).isGroup ||
+      (node as { isEdgeLabel?: boolean }).isEdgeLabel
+    ) {
+      continue;
+    }
+    const cx = (node as { x?: number }).x ?? 0;
+    const cy = (node as { y?: number }).y ?? 0;
+    const rect = rectOfNodeBounds(node);
+    if (!rect) {
+      continue;
+    }
+    realNodes.push({
+      id: String((node as { id?: string }).id ?? ''),
+      cx,
+      cy,
+      rect,
     });
+  }
 
   if (realNodes.length === 0) {
     return;
@@ -800,77 +596,38 @@ export        /**
     dst: PointLite,
     dstSide: RectSide
   ): PointLite[][] => {
+    const candidates: PointLite[][] = [];
     const base = buildOrthogonalPortPath(src, srcSide, dst, dstSide, ANCHOR, EPS_LOCAL);
-    const candidates: PointLite[][] = base ? [base] : [];
+    if (base) {
+      candidates.push(base);
+    }
 
     if (srcSide === dstSide) {
       if (srcSide === 'left' || srcSide === 'right') {
         const localX =
           srcSide === 'left' ? Math.min(src.x, dst.x) - ANCHOR : Math.max(src.x, dst.x) + ANCHOR;
-        const additionalCandidates = [
-          buildSameSideTrackPath(src, srcSide, dst, localX),
-          buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]),
-        ];
-        return [...candidates, ...additionalCandidates]
-          .map((candidate) => dedupeConsecutivePoints(candidate))
-          .filter((candidate, index, arr) => {
-            const key = candidate
-              .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
-              .join('|');
-            if (candidate.length < 2) {
-              return false;
-            }
-            const firstIndex = arr.findIndex((c) => {
-              const cKey = c
-                .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
-                .join('|');
-              return cKey === key;
-            });
-            return firstIndex === index;
-          });
+        candidates.push(buildSameSideTrackPath(src, srcSide, dst, localX));
+        candidates.push(buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]));
       } else {
         const localY =
           srcSide === 'top' ? Math.min(src.y, dst.y) - ANCHOR : Math.max(src.y, dst.y) + ANCHOR;
-        const additionalCandidates = [
-          buildSameSideTrackPath(src, srcSide, dst, localY),
-          buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]),
-        ];
-        return [...candidates, ...additionalCandidates]
-          .map((candidate) => dedupeConsecutivePoints(candidate))
-          .filter((candidate, index, arr) => {
-            const key = candidate
-              .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
-              .join('|');
-            if (candidate.length < 2) {
-              return false;
-            }
-            const firstIndex = arr.findIndex((c) => {
-              const cKey = c
-                .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
-                .join('|');
-              return cKey === key;
-            });
-            return firstIndex === index;
-          });
+        candidates.push(buildSameSideTrackPath(src, srcSide, dst, localY));
+        candidates.push(buildSameSideTrackPath(src, srcSide, dst, outsideTracks[srcSide]));
       }
     }
 
+    const seen = new Set<string>();
     return candidates
       .map((candidate) => dedupeConsecutivePoints(candidate))
-      .filter((candidate, index, arr) => {
+      .filter((candidate) => {
         const key = candidate
           .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
           .join('|');
-        if (candidate.length < 2) {
+        if (seen.has(key) || candidate.length < 2) {
           return false;
         }
-        const firstIndex = arr.findIndex((c) => {
-          const cKey = c
-            .map((point) => `${point.x.toFixed(3)},${point.y.toFixed(3)}`)
-            .join('|');
-          return cKey === key;
-        });
-        return firstIndex === index;
+        seen.add(key);
+        return true;
       });
   };
 
@@ -883,12 +640,16 @@ export        /**
       return [];
     }
 
-    return sides.flatMap((srcSide) => {
+    const candidates: PointLite[][] = [];
+    for (const srcSide of sides) {
       const srcPort = portForRectSide(srcNode, srcSide);
-      return sides.flatMap((dstSide) =>
-        buildCandidatesForSides(srcPort, srcSide, portForRectSide(dstNode, dstSide), dstSide)
-      );
-    });
+      for (const dstSide of sides) {
+        candidates.push(
+          ...buildCandidatesForSides(srcPort, srcSide, portForRectSide(dstNode, dstSide), dstSide)
+        );
+      }
+    }
+    return candidates;
   };
 
   for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {

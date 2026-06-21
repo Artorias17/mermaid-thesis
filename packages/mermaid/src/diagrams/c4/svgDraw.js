@@ -597,20 +597,17 @@ const _drawTextCandidateFunc = (function () {
     }
   }
 
-    /**
-   * Renders text content within an SVG foreignObject using HTML divs for styling and centering, while also invoking a fallback SVG text rendering function.
-   *
-   * @param content The text content to display
-   * @param g The parent SVG group element
-   * @param x X coordinate for positioning
-   * @param y Y coordinate for positioning
-   * @param width Width of the foreignObject
-   * @param height Height of the foreignObject
-   * @param textAttrs Attributes to apply to the text element
-   * @param conf Configuration options for helper functions
+  /**
+   * @param {any} content
+   * @param {any} g
+   * @param {any} x
+   * @param {any} y
+   * @param {any} width
+   * @param {any} height
+   * @param {any} textAttrs
+   * @param {any} conf
    */
-  function byFo(content, g, options) {
-    const { x, y, width, height, textAttrs, conf } = options;
+  function byFo(content, g, x, y, width, height, textAttrs, conf) {
     const s = g.append('switch');
     const f = s
       .append('foreignObject')

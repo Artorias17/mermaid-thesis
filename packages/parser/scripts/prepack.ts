@@ -44,12 +44,12 @@ for await (const file of glob('./dist/**/*.d.ts', {
 
 // @ts-expect-error -- Our tsconfig.json doesn't support `Array.fromAsync`
 const directories: string[] = await Array.fromAsync(
-glob('./dist/**/', {
+  glob('./dist/**/', {
     cwd: rootDir,
   })
 );
 // delete subdirectories before their parents
-for (const dir of directories.sort((a, b) => a.localeCompare(b)).reverse()) {
+for (const dir of directories.sort().reverse()) {
   try {
     await rmdir(join(rootDir, dir));
   } catch (err) {

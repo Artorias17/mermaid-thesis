@@ -14,41 +14,19 @@ import type {
   TextVerticalPos,
 } from './quadrantBuilder.js';
 
-export        /**
-        * Determines the alignment style based on the provided text horizontal position.
-        *
-        * @param horizontalPos 
-        * @returns Returns 'hanging' when horizontalPos is 'top', otherwise returns 'middle'.
-        */
-       const getDominantBaseLine = (horizontalPos: TextHorizontalPos) => {
-  return horizontalPos === 'top' ? 'hanging' : 'middle';
-};
+export const draw = (txt: string, id: string, _version: string, diagObj: Diagram) => {
+  function getDominantBaseLine(horizontalPos: TextHorizontalPos) {
+    return horizontalPos === 'top' ? 'hanging' : 'middle';
+  }
 
-/**
- * 
- *
- * @returns unknown
- */
-const getTextAnchor = (verticalPos: TextVerticalPos) => {
-  return verticalPos === 'left' ? 'start' : 'middle';
-};
+  function getTextAnchor(verticalPos: TextVerticalPos) {
+    return verticalPos === 'left' ? 'start' : 'middle';
+  }
 
-/**
- * Generates a CSS transform string combining translation and rotation based on the provided coordinates and angle.
- *
- * @param data 
- * @returns A string representing the CSS transform operation, e.g., 'translate(10, 20) rotate(45)'.
- */
-const getTransformation = (data: { x: number; y: number; rotation: number }) => {
-  return `translate(${data.x}, ${data.y}) rotate(${data.rotation || 0})`;
-};
+  function getTransformation(data: { x: number; y: number; rotation: number }) {
+    return `translate(${data.x}, ${data.y}) rotate(${data.rotation || 0})`;
+  }
 
-/**
- * 
- *
- * @returns unknown
- */
-const draw = (txt: string, id: string, _version: string, diagObj: Diagram) => {
   const conf = getConfig();
 
   log.debug('Rendering quadrant chart\n' + txt);

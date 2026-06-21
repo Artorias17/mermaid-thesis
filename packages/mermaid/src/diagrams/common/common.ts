@@ -161,12 +161,12 @@ export const getUrl = (useAbsolute: boolean): string => {
       window.location.search;
 
     url = CSS.escape(url);
-}
+  }
 
   return url;
 };
 
-export { evaluate } from '../../config.js';
+export { evaluate };
 
 /**
  * Wrapper around Math.max which removes non-numeric values

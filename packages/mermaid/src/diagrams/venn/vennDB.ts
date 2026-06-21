@@ -20,15 +20,8 @@ const knownSets = new Set<string>();
 let currentSets: string[] | undefined;
 let indentMode = false;
 
-export        /**
-        * Adds a subset to the Venn diagram state by normalizing identifiers, calculating size, and updating global variables.
-        *
-        * @param identifierList List of identifiers to normalize and sort
-        * @param label Optional text label for the subset
-        * @param size Visual size value or undefined for auto-calculation
-        */
-       const addSubsetData: VennDB['addSubsetData'] = (identifierList, label, size) => {
-  const sets = normalizeIdentifierList(identifierList).sort((a, b) => a.localeCompare(b));
+export const addSubsetData: VennDB['addSubsetData'] = (identifierList, label, size) => {
+  const sets = normalizeIdentifierList(identifierList).sort();
   const resolvedSize = size ?? 10 / Math.pow(identifierList.length, 2);
   currentSets = sets;
   if (sets.length === 1) {
@@ -58,17 +51,10 @@ const normalizeStyleValue = (value: string | undefined): string | undefined => {
   return value ? normalizeText(value) : value;
 };
 
-export        /**
-        * Adds a text node object to the textNodes array by normalizing the identifier list, ID, and optional label.
-        *
-        * @param identifierList List of identifiers defining the sets associated with the text
-        * @param id Unique identifier for the text node
-        * @param label Optional display label for the text node
-        */
-       const addTextData: VennDB['addTextData'] = (identifierList, id, label) => {
+export const addTextData: VennDB['addTextData'] = (identifierList, id, label) => {
   const normalizedId = normalizeText(id);
   textNodes.push({
-    sets: normalizeIdentifierList(identifierList).sort((a, b) => a.localeCompare(b)),
+    sets: normalizeIdentifierList(identifierList).sort(),
     id: normalizedId,
     label: label ? normalizeText(label) : undefined,
   });

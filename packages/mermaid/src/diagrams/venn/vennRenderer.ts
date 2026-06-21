@@ -28,15 +28,7 @@ function buildStyleByKey(styleData: VennStyleData[]): Map<string, Record<string,
   return map;
 }
 
-export        /**
-        * Renders a Venn diagram into a specified SVG element using configuration and data from a Diagram object, supporting both standard and hand-drawn visual styles.
-        *
-        * @param _text Unused argument, likely for interface compatibility
-        * @param id DOM identifier for the target SVG element
-        * @param _version Unused argument, likely for interface compatibility
-        * @param diagObj Object containing the database and configuration data for the diagram
-        */
-       const draw: DrawDefinition = (
+export const draw: DrawDefinition = (
   _text: string,
   id: string,
   _version: string,
@@ -116,7 +108,7 @@ export        /**
   // Build a lookup table from set key to layout area
   const layoutByKey = new Map<string, (typeof layoutAreas)[number]>();
   for (const area of layoutAreas) {
-    const key = stableSetsKey([...area.data.sets].sort((a, b) => a.localeCompare(b)));
+    const key = stableSetsKey([...area.data.sets].sort());
     layoutByKey.set(key, area);
   }
 
@@ -129,7 +121,7 @@ export        /**
   dummyD3root.selectAll('.venn-circle').each(function (d, i) {
     const group = d3select(this as Element);
     const data = d as VennData;
-    const setsKey = stableSetsKey([...data.sets].sort((a, b) => a.localeCompare(b)));
+    const setsKey = stableSetsKey([...data.sets].sort());
     const customStyle = styleByKey.get(setsKey);
     const baseColor =
       customStyle?.fill || themeColors[i % themeColors.length] || themeVariables.primaryColor;
@@ -179,7 +171,7 @@ export        /**
     dummyD3root.selectAll('.venn-intersection').each(function (d) {
       const group = d3select(this as Element);
       const data = d as VennData;
-      const setsKey = stableSetsKey([...data.sets].sort((a, b) => a.localeCompare(b)));
+      const setsKey = stableSetsKey([...data.sets].sort());
       const customStyle = styleByKey.get(setsKey);
       const customFill = customStyle?.fill;
 
@@ -216,7 +208,7 @@ export        /**
       .style('font-size', `${48 * scale}px`)
       .style('fill', (e) => {
         const data = e as VennData;
-        const setsKey = stableSetsKey([...data.sets].sort((a, b) => a.localeCompare(b)));
+        const setsKey = stableSetsKey([...data.sets].sort());
         return (
           styleByKey.get(setsKey)?.color ?? themeVariables.vennSetTextColor ?? defaultTextColor
         );
@@ -225,12 +217,12 @@ export        /**
       .selectAll('.venn-intersection path')
       .style('fill-opacity', (e) => {
         const data = e as VennData;
-        const setsKey = stableSetsKey([...data.sets].sort((a, b) => a.localeCompare(b)));
+        const setsKey = stableSetsKey([...data.sets].sort());
         return styleByKey.get(setsKey)?.fill ? 1 : 0;
       })
       .style('fill', (e) => {
         const data = e as VennData;
-        const setsKey = stableSetsKey([...data.sets].sort((a, b) => a.localeCompare(b)));
+        const setsKey = stableSetsKey([...data.sets].sort());
         return styleByKey.get(setsKey)?.fill ?? 'transparent';
       });
   }

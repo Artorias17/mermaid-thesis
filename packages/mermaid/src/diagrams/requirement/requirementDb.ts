@@ -36,16 +36,17 @@ export class RequirementDB implements DiagramDB {
     REQUIREMENT: 'Requirement',
     FUNCTIONAL_REQUIREMENT: 'Functional Requirement',
     INTERFACE_REQUIREMENT: 'Interface Requirement',
-PERFORMANCE_REQUIREMENT: 'Performance Requirement',
+    PERFORMANCE_REQUIREMENT: 'Performance Requirement',
     PHYSICAL_REQUIREMENT: 'Physical Requirement',
     DESIGN_CONSTRAINT: 'Design Constraint',
   };
 
-  private readonly RiskLevel = {
+  private RiskLevel = {
     LOW_RISK: 'Low',
     MED_RISK: 'Medium',
     HIGH_RISK: 'High',
   };
+
   private VerifyType = {
     VERIFY_ANALYSIS: 'Analysis',
     VERIFY_DEMONSTRATION: 'Demonstration',

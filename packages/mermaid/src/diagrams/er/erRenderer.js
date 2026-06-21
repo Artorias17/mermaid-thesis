@@ -33,9 +33,14 @@ export const setConf = function (cnf) {
 };
 
 /**
- * 
+ * Draw attributes for an entity
  *
- * @returns unknown
+ * @param groupNode The svg group node for the entity
+ * @param entityTextNode The svg node for the entity label text
+ * @param attributes An array of attributes defined for the entity (each attribute has a type and a
+ *   name)
+ * @returns {object} The bounding box of the entity, after attributes have been added. The bounding
+ *   box has a .width and .height
  */
 const drawAttributes = (groupNode, entityTextNode, attributes) => {
   const heightPadding = conf.entityPadding / 3; // Padding internal to attribute boxes
@@ -213,7 +218,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
         .attr('width', maxTypeWidth + widthPadding * 2 + spareColumnWidth)
         .attr('height', attributeNode.height + heightPadding * 2);
 
-      const nameXOffset = Number.parseFloat(typeRect.attr('x')) + Number.parseFloat(typeRect.attr('width'));
+      const nameXOffset = parseFloat(typeRect.attr('x')) + parseFloat(typeRect.attr('width'));
 
       // Position the name attribute
       attributeNode.nn.attr(
@@ -231,7 +236,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
         .attr('height', attributeNode.height + heightPadding * 2);
 
       let keyTypeAndCommentXOffset =
-        Number.parseFloat(nameRect.attr('x')) + Number.parseFloat(nameRect.attr('width'));
+        parseFloat(nameRect.attr('x')) + parseFloat(nameRect.attr('width'));
 
       if (hasKeyType) {
         // Position the key type attribute
@@ -250,7 +255,7 @@ const drawAttributes = (groupNode, entityTextNode, attributes) => {
           .attr('height', attributeNode.height + heightPadding * 2);
 
         keyTypeAndCommentXOffset =
-          Number.parseFloat(keyTypeRect.attr('x')) + Number.parseFloat(keyTypeRect.attr('width'));
+          parseFloat(keyTypeRect.attr('x')) + parseFloat(keyTypeRect.attr('width'));
       }
 
       if (hasComment) {
@@ -438,16 +443,17 @@ const drawRelationshipFromLayout = function (svg, rel, g, insert, diagObj) {
     .style('stroke', conf.stroke)
     .style('fill', 'none');
 
-// ...and with dashes if necessary
+  // ...and with dashes if necessary
   if (rel.relSpec.relType === diagObj.db.Identification.NON_IDENTIFYING) {
     svgPath.attr('stroke-dasharray', '8,8');
   }
 
-  // Set URL for arrow markers if absolute URLs are configured
+  // TODO: Understand this better
   let url = '';
   if (conf.arrowMarkerAbsolute) {
     url = getUrl(true);
   }
+
   // Decide which start and end markers it needs. It may be possible to be more concise here
   // by reversing a start marker to make an end marker...but this will do for now
 

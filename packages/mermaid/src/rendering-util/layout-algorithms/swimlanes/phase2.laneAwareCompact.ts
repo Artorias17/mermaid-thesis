@@ -11,12 +11,7 @@ import {
 import type { LayeringOptions } from './phase2.options.js';
 import { createTopLaneResolver } from './phase2.options.js';
 
-/**
- * Performs a topological sort on a directed graph, ordering nodes by generation and lexicographically within each generation, returning null if a cycle is detected.
- *
- * @param g The directed graph to be sorted
- * @returns An array of NodeIds in topological order by generation, or null if the graph contains a cycle
- */
+// cspell:ignore indeg preds topo
 
 function topoSortByGenerationIfAcyclic(g: Graph): NodeId[] | null {
   const indeg = buildInDegreeMap(g);
@@ -35,7 +30,7 @@ function topoSortByGenerationIfAcyclic(g: Graph): NodeId[] | null {
         }
       }
     }
-    frontier = nextFrontier.toSorted((a, b) => a.localeCompare(b));
+    frontier = nextFrontier.sort((a, b) => a.localeCompare(b));
   }
 
   return order.length === g.nodes.length ? order : null;

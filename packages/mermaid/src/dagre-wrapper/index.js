@@ -180,9 +180,17 @@ export const render = async (elem, graph, markers, diagramType, id) => {
   log.warn('Graph at first:', JSON.stringify(graphlibJson.write(graph)));
   adjustClustersAndEdges(graph);
   log.warn('Graph after:', JSON.stringify(graphlibJson.write(graph)));
-const siteConfig = getConfig();
+  // log.warn('Graph ever  after:', graphlibJson.write(graph.node('A').graph));
+  const siteConfig = getConfig();
   await recursiveRender(elem, graph, diagramType, id, undefined, siteConfig);
 };
+
+// const shapeDefinitions = {};
+// export const addShape = ({ shapeType: fun }) => {
+//   shapeDefinitions[shapeType] = fun;
+// };
+
+// const arrowDefinitions = {};
 // export const addArrow = ({ arrowType: fun }) => {
 //   arrowDefinitions[arrowType] = fun;
 // };

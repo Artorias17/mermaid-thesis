@@ -19,16 +19,10 @@ export async function roundedRect<T extends SVGGraphicsElement>(
   return drawRect(parent, node, options);
 }
 
-export        /**
-        * Creates an invisible SVG rectangle to manage hit testing and bounds for a node label, positioning the label centrally within the bounding box.
-        *
-        * @param parent The parent D3 selection element where the label will be inserted
-        * @param node The node object containing data and properties for the label
-        * @returns D3Selection<SVGGraphicsElement>
-        */
-       async function labelRect<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
+export async function labelRect<T extends SVGGraphicsElement>(parent: D3Selection<T>, node: Node) {
   const { shapeSvg, bbox, label } = await labelHelper(parent, node, 'label');
 
+  // log.trace('Classes = ', node.class);
   // add the rect
   const rect = shapeSvg.insert('rect', ':first-child');
 
@@ -42,7 +36,20 @@ export        /**
     `translate(${-(bbox.width / 2) - (bbox.x - (bbox.left ?? 0))}, ${-(bbox.height / 2) - (bbox.y - (bbox.top ?? 0))})`
   );
 
+  // if (node.props) {
+  //   const propKeys = new Set(Object.keys(node.props));
+  //   if (node.props.borders) {
+  //     applyNodePropertyBorders(rect, node.borders, totalWidth, totalHeight);
+  //     propKeys.delete('borders');
+  //   }
+  //   propKeys.forEach((propKey) => {
+  //     log.warn(`Unknown node property ${propKey}`);
+  //   });
+  // }
+
   updateNodeBounds(node, rect);
+  // node.width = 1;
+  // node.height = 1;
 
   node.intersect = function (point) {
     return intersect.rect(node, point);

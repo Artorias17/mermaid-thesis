@@ -198,12 +198,10 @@ export const draw = function (text, id, version, diagObj) {
     .attr('y', conf.titleTopMargin)
     .attr('class', 'titleText');
 
-    /**
-   * This function renders a Gantt chart visualization by configuring layout parameters, defining a color scale, and invoking various drawing routines for tasks, grids, and labels.
-   *
-   * @param tasks Data representing the tasks to be visualized
-   * @param pageWidth The width of the rendering area
-   * @param pageHeight The height of the rendering area
+  /**
+   * @param tasks
+   * @param pageWidth
+   * @param pageHeight
    */
   function makeGantt(tasks, pageWidth, pageHeight) {
     const barHeight = conf.barHeight;
@@ -227,21 +225,19 @@ export const draw = function (text, id, version, diagObj) {
       diagObj.db.getIncludes()
     );
     makeGrid(leftPadding, topPadding, pageWidth, pageHeight);
-    drawRects(tasks, gap, topPadding, leftPadding, barHeight, colorScale, pageWidth);
-    vertLabels(gap, topPadding);
+    drawRects(tasks, gap, topPadding, leftPadding, barHeight, colorScale, pageWidth, pageHeight);
+    vertLabels(gap, topPadding, leftPadding, barHeight, colorScale);
     drawToday(leftPadding, topPadding, pageWidth, pageHeight);
   }
 
-    /**
-   * Renders SVG rectangles and text labels representing tasks on a timeline visualization, handling positioning, styling, and conditional linking based on task data and configuration.
-   *
-   * @param theArray Array of task objects to be rendered
-   * @param theGap Vertical spacing between task rows
-   * @param theTopPad Top padding for the visualization area
-   * @param theSidePad Horizontal padding for task positioning
-   * @param theBarHeight Height of the task bars
-   * @param theColorScale Scale or object for color mapping
-   * @param w Width of the container or graph
+  /**
+   * @param theArray
+   * @param theGap
+   * @param theTopPad
+   * @param theSidePad
+   * @param theBarHeight
+   * @param theColorScale
+   * @param w
    */
   function drawRects(theArray, theGap, theTopPad, theSidePad, theBarHeight, theColorScale, w) {
     // Sort theArray so that tasks with `vert` come last
@@ -262,9 +258,9 @@ export const draw = function (text, id, version, diagObj) {
       .append('rect')
       .attr('x', 0)
       .attr('y', function (d, i) {
-        // Use order instead of reassigning i
-        const order = d.order;
-        return order * theGap + theTopPad - 2;
+        // Ignore the incoming i value and use our order instead
+        i = d.order;
+        return i * theGap + theTopPad - 2;
       })
       .attr('width', function () {
         return w - conf.rightPadding / 2;
@@ -306,12 +302,12 @@ export const draw = function (text, id, version, diagObj) {
         return timeScale(d.startTime) + theSidePad;
       })
       .attr('y', function (d, i) {
-        // Use order instead of reassigning i
-        const order = d.order;
+        // Ignore the incoming i value and use our order instead
+        i = d.order;
         if (d.vert) {
           return conf.gridLineStartPadding;
         }
-        return order * theGap + theTopPad;
+        return i * theGap + theTopPad;
       })
       .attr('width', function (d) {
         if (d.milestone) {
@@ -329,8 +325,8 @@ export const draw = function (text, id, version, diagObj) {
         return theBarHeight;
       })
       .attr('transform-origin', function (d, i) {
-        // Use order instead of reassigning i
-        const order = d.order;
+        // Ignore the incoming i value and use our order instead
+        i = d.order;
 
         return (
           (
@@ -339,7 +335,7 @@ export const draw = function (text, id, version, diagObj) {
             0.5 * (timeScale(d.endTime) - timeScale(d.startTime))
           ).toString() +
           'px ' +
-          (order * theGap + theTopPad + 0.5 * theBarHeight).toString() +
+          (i * theGap + theTopPad + 0.5 * theBarHeight).toString() +
           'px'
         );
       })
@@ -431,8 +427,7 @@ export const draw = function (text, id, version, diagObj) {
         }
       })
       .attr('y', function (d, i) {
-        // Use order instead of reassigning i
-        const order = d.order;
+        // Ignore the incoming i value and use our order instead
         if (d.vert) {
           return (
             conf.gridLineStartPadding +
@@ -440,7 +435,8 @@ export const draw = function (text, id, version, diagObj) {
             60
           );
         }
-        return order * theGap + conf.barHeight / 2 + (conf.fontSize / 2 - 2) + theTopPad;
+        i = d.order;
+        return i * theGap + conf.barHeight / 2 + (conf.fontSize / 2 - 2) + theTopPad;
       })
       .attr('text-height', theBarHeight)
       .attr('class', function (d) {
@@ -644,13 +640,11 @@ export const draw = function (text, id, version, diagObj) {
     return Math.ceil(timeDiffMs / intervalMs);
   }
 
-    /**
-   * Configures and renders D3.js time-based X-axis grids (bottom and optional top) onto an SVG element. It determines date formats, validates custom tick intervals against maximum limits, and applies styling to the axis text.
-   *
-   * @param theSidePad Horizontal padding offset for axis positioning
-   * @param theTopPad Vertical padding offset for axis positioning
-   * @param w Chart width (unused in snippet)
-   * @param h Chart height used for tick sizing and positioning
+  /**
+   * @param theSidePad
+   * @param theTopPad
+   * @param w
+   * @param h
    */
   function makeGrid(theSidePad, theTopPad, w, h) {
     const dateFormat = diagObj.db.getDateFormat();
@@ -674,7 +668,7 @@ export const draw = function (text, id, version, diagObj) {
     );
 
     if (resultTickInterval !== null) {
-      const every = Number.parseInt(resultTickInterval[1], 10);
+      const every = parseInt(resultTickInterval[1], 10);
       if (isNaN(every) || every <= 0) {
         log.warn(
           `Invalid tick interval value: "${resultTickInterval[1]}". Skipping custom tick interval.`
@@ -743,7 +737,7 @@ export const draw = function (text, id, version, diagObj) {
         .tickFormat(timeFormat(axisFormat));
 
       if (resultTickInterval !== null) {
-        const every = Number.parseInt(resultTickInterval[1], 10);
+        const every = parseInt(resultTickInterval[1], 10);
         if (isNaN(every) || every <= 0) {
           log.warn(
             `Invalid tick interval value: "${resultTickInterval[1]}". Skipping custom tick interval.`

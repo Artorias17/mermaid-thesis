@@ -7,12 +7,7 @@ import type { D3Selection } from '../../../types.js';
 import { getConfig } from '../../../config.js';
 import { getEffectiveHtmlLabels } from '../../../config.js';
 
-export        /**
-        * 
-        *
-        * @returns unknown
-        */
-       async function note<T extends SVGGraphicsElement>(
+export async function note<T extends SVGGraphicsElement>(
   parent: D3Selection<T>,
   node: Node,
   { config: { themeVariables } }: ShapeRenderOptions
@@ -31,7 +26,7 @@ export        /**
   const { cssStyles } = node;
 
   // add the rect
-  // @ts-ignore
+  // @ts-ignore TODO: Fix rough typings
   const rc = rough.svg(shapeSvg);
   const options = userNodeOverrides(node, {
     fill: themeVariables.noteBkgColor,
